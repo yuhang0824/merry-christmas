@@ -17,7 +17,6 @@ const tree = new ParticleChristmasTree();
 const greeting = new ParticleGreeting();
 
 const bgm = new BackgroundMusic({
-  mountId: 'yt-bgm-player',
   onStateChange: ({ isPlaying, hasError }) => {
     if (hasError) {
       btnSound.textContent = '音乐暂不可用';

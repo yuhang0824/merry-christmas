@@ -1,140 +1,47 @@
 /**
- * Background music controller powered by the official YouTube IFrame Player API.
- * Plays Ryuichi Sakamoto - "Merry Christmas Mr. Lawrence" starting at 3:20 (200s)
- * with smooth volume fade-in, autoplay-block handling, and seamless replay sync.
+ * Local HTML5 Audio background music controller.
+ * Plays the trimmed ./audio/bgm.mp3 (Merry Christmas, Mr. Lawrence from 3:18)
+ * with smooth volume fade-in, instant gesture unlock, seamless looping, and replay sync.
  */
 
-const YOUTUBE_VIDEO_ID = 'af9B2NH2Wvs';
-const START_SECONDS = 200; // 3:20
-const TARGET_VOLUME = 82;
+const AUDIO_SRC = './audio/bgm.mp3';
+const TARGET_VOLUME = 0.85;
 
 export class BackgroundMusic {
-  constructor({ mountId, onStateChange }) {
-    this.mountId = mountId;
+  constructor({ onStateChange }) {
     this.onStateChange = onStateChange || (() => {});
-    this.player = null;
-    this.isReady = false;
     this.isPlaying = false;
     this.isMutedByUser = false;
     this.hasError = false;
-    this.pendingUserPlay = false;
     this.fadeTimer = null;
-    this.currentVolume = 0;
 
-    this._loadYouTubeApi();
-  }
+    this.audio = new Audio(AUDIO_SRC);
+    this.audio.loop = true;
+    this.audio.preload = 'auto';
+    this.audio.volume = 0;
 
-  _loadYouTubeApi() {
-    if (window.YT && window.YT.Player) {
-      this._initPlayer();
-      return;
-    }
-
-    const prevCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      if (typeof prevCallback === 'function') prevCallback();
-      this._initPlayer();
-    };
-
-    const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-    if (!existing) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      tag.async = true;
-      tag.onerror = () => {
-        this.hasError = true;
-        this._emitState();
-      };
-      document.head.appendChild(tag);
-    }
-  }
-
-  _initPlayer() {
-    if (this.player) return;
-
-    const origin =
-      window.location.protocol === 'http:' || window.location.protocol === 'https:'
-        ? window.location.origin
-        : undefined;
-
-    this.player = new window.YT.Player(this.mountId, {
-      width: '200',
-      height: '200',
-      videoId: YOUTUBE_VIDEO_ID,
-      playerVars: {
-        autoplay: 1,
-        controls: 0,
-        disablekb: 1,
-        fs: 0,
-        iv_load_policy: 3,
-        modestbranding: 1,
-        playsinline: 1,
-        rel: 0,
-        start: START_SECONDS,
-        enablejsapi: 1,
-        ...(origin ? { origin } : {}),
-      },
-      events: {
-        onReady: () => this._handleReady(),
-        onStateChange: (ev) => this._handlePlayerState(ev),
-        onError: () => this._handleError(),
-      },
-    });
-  }
-
-  _handleReady() {
-    this.isReady = true;
-    this.hasError = false;
-
-    if (this.isMutedByUser) {
-      this._emitState();
-      return;
-    }
-
-    try {
-      this.player.setVolume(0);
-      this.player.unMute();
-      this.player.seekTo(START_SECONDS, true);
-      this.player.playVideo();
-    } catch {
-      // Browser autoplay policy may block until first user gesture
-    }
-
-    if (this.pendingUserPlay) {
-      this.pendingUserPlay = false;
-      this.playFromStart();
-    } else {
-      this._emitState();
-    }
-  }
-
-  _handlePlayerState(event) {
-    const YTState = window.YT && window.YT.PlayerState;
-    if (!YTState) return;
-
-    if (event.data === YTState.PLAYING) {
+    this.audio.addEventListener('playing', () => {
       this.isPlaying = true;
-      this.isMutedByUser = false;
-      this._fadeInVolume();
+      this.hasError = false;
+      this._fadeIn();
       this._emitState();
-    } else if (event.data === YTState.ENDED) {
-      // Loop gracefully back to 3:20
-      if (!this.isMutedByUser && this.player) {
-        this.player.seekTo(START_SECONDS, true);
-        this.player.playVideo();
-      }
-    } else if (event.data === YTState.PAUSED || event.data === YTState.CUED) {
+    });
+
+    this.audio.addEventListener('pause', () => {
       this.isPlaying = false;
       this._clearFade();
       this._emitState();
-    }
-  }
+    });
 
-  _handleError() {
-    this.hasError = true;
-    this.isPlaying = false;
-    this._clearFade();
-    this._emitState();
+    this.audio.addEventListener('error', () => {
+      this.hasError = true;
+      this.isPlaying = false;
+      this._clearFade();
+      this._emitState();
+    });
+
+    // Attempt immediate autoplay where browser permits; gracefully wait for first tap if blocked
+    this._attemptPlay(false);
   }
 
   _clearFade() {
@@ -144,83 +51,62 @@ export class BackgroundMusic {
     }
   }
 
-  _fadeInVolume() {
-    if (!this.player) return;
+  _fadeIn() {
     this._clearFade();
-    this.currentVolume = 6;
-    try {
-      this.player.unMute();
-      this.player.setVolume(this.currentVolume);
-    } catch {
-      return;
-    }
-
+    let vol = 0.02;
+    this.audio.volume = vol;
     this.fadeTimer = setInterval(() => {
-      if (!this.player || !this.isPlaying) {
+      if (this.audio.paused) {
         this._clearFade();
         return;
       }
-      this.currentVolume = Math.min(TARGET_VOLUME, this.currentVolume + 4);
-      try {
-        this.player.setVolume(this.currentVolume);
-      } catch {
-        this._clearFade();
-        return;
-      }
-      if (this.currentVolume >= TARGET_VOLUME) {
+      vol = Math.min(TARGET_VOLUME, vol + 0.045);
+      this.audio.volume = vol;
+      if (vol >= TARGET_VOLUME) {
         this._clearFade();
       }
-    }, 100);
+    }, 65);
   }
 
-  /**
-   * Unlocks & starts playback synchronously inside a user gesture handler.
-   */
+  _attemptPlay(resetToZero) {
+    if (this.hasError) return;
+    if (resetToZero) {
+      try {
+        this.audio.currentTime = 0;
+      } catch {
+        // Ignore if metadata hasn't finished loading yet
+      }
+    }
+    this.audio.volume = 0.02;
+    const playPromise = this.audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Autoplay blocked until first user interaction
+        this.isPlaying = false;
+        this._emitState();
+      });
+    }
+  }
+
   unlockOnFirstGesture() {
     if (this.isPlaying || this.isMutedByUser || this.hasError) return;
-    this.playFromStart();
+    this._attemptPlay(false);
   }
 
   playFromStart() {
     this.isMutedByUser = false;
-    if (!this.isReady || !this.player) {
-      this.pendingUserPlay = true;
-      this._emitState();
-      return;
-    }
-
-    try {
-      this.player.unMute();
-      this.player.setVolume(6);
-      this.player.seekTo(START_SECONDS, true);
-      this.player.playVideo();
-    } catch {
-      // Ignore transient API errors
-    }
+    this._attemptPlay(true);
   }
 
   restartIfActive() {
-    if (!this.isReady || !this.player || this.isMutedByUser || !this.isPlaying) return;
-    try {
-      this.player.seekTo(START_SECONDS, true);
-      this.player.playVideo();
-      this._fadeInVolume();
-    } catch {
-      // Ignore transient API errors
-    }
+    if (this.isMutedByUser || !this.isPlaying || this.hasError) return;
+    this._attemptPlay(true);
   }
 
   pause() {
     this.isMutedByUser = true;
-    this.pendingUserPlay = false;
     this._clearFade();
-    if (this.isReady && this.player) {
-      try {
-        this.player.pauseVideo();
-      } catch {
-        // Ignore transient API errors
-      }
-    }
+    this.audio.pause();
     this.isPlaying = false;
     this._emitState();
   }
@@ -229,13 +115,15 @@ export class BackgroundMusic {
     if (this.isPlaying) {
       this.pause();
     } else {
-      this.playFromStart();
+      this.isMutedByUser = false;
+      // Resume smoothly if paused mid-track, or start from 0 (3:18) if never started
+      const atStart = this.audio.currentTime < 0.2;
+      this._attemptPlay(atStart);
     }
   }
 
   _emitState() {
     this.onStateChange({
-      isReady: this.isReady,
       isPlaying: this.isPlaying,
       isMutedByUser: this.isMutedByUser,
       hasError: this.hasError,

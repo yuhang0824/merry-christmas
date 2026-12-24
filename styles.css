@@ -33,18 +33,6 @@ body {
   height: 100%;
 }
 
-/* Keep the official YouTube player >= 200x200 offscreen so mobile & desktop browsers allow audio playback */
-.yt-audio-host {
-  position: fixed;
-  left: -9999px;
-  top: -9999px;
-  width: 200px;
-  height: 200px;
-  opacity: 0.001;
-  pointer-events: none;
-  overflow: hidden;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
