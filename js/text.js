@@ -1,9 +1,10 @@
-import { getGlowSprite, getSoftSprite } from './sprites.js';
+import { getPinpointSprite, getSoftSprite } from './sprites.js';
 
-const TEXT_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fff8c5'];
+const TEXT_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fff8cc'];
 
 /**
- * Yellow particle subtitle reading "Merry Christmas" on the right side of the scene.
+ * Reference-inspired single-line cursive calligraphy "Merry Christmas"
+ * rendered in ultra-fine glittering golden-yellow particles on the right side.
  */
 export class ParticleGreeting {
   constructor() {
@@ -13,6 +14,7 @@ export class ParticleGreeting {
     this.elapsed = 0;
     this.centerX = 0;
     this.centerY = 0;
+    this.textWidth = 0;
     this.glowSprite = getSoftSprite('#facc15', 96);
   }
 
@@ -41,28 +43,27 @@ export class ParticleGreeting {
     let fontSize;
     let regionCenterX;
     let regionCenterY;
-    let lineGap;
+    let twoLines = false;
 
     if (isPortrait) {
-      // On narrow mobile screens, position in the upper-right sky so it remains on the right & clear of the tree
-      fontSize = Math.max(28, Math.min(42, Math.floor(w * 0.1)));
-      regionCenterX = w * 0.64;
-      regionCenterY = h * 0.2;
-      lineGap = fontSize * 1.18;
+      // On narrow mobile screens, keep graceful script neatly in upper-right clear of the tree
+      twoLines = true;
+      fontSize = Math.max(36, Math.min(54, Math.floor(w * 0.13)));
+      regionCenterX = w * 0.68;
+      regionCenterY = h * 0.22;
     } else {
-      // Desktop / tablet / landscape: cleanly centered in the open starry purple sky on the right
-      const rightZoneWidth = w * 0.34;
-      fontSize = Math.max(32, Math.min(68, Math.floor(rightZoneWidth / 5.1)));
-      regionCenterX = w * 0.785;
-      regionCenterY = h * 0.5;
-      lineGap = fontSize * 1.22;
+      // Desktop / landscape: single sweeping calligraphic line on the right over the dark mountain silhouette
+      const rightZoneW = w * 0.36;
+      fontSize = Math.max(38, Math.min(78, Math.floor(rightZoneW / 5.9)));
+      regionCenterX = w * 0.79;
+      regionCenterY = h * 0.44;
     }
 
     this.centerX = regionCenterX;
     this.centerY = regionCenterY;
 
-    const offW = Math.ceil(fontSize * 9.8);
-    const offH = Math.ceil(fontSize * 3.6);
+    const offW = Math.ceil(twoLines ? fontSize * 7.5 : fontSize * 11.5);
+    const offH = Math.ceil(twoLines ? fontSize * 3.2 : fontSize * 2.1);
     const off = document.createElement('canvas');
     off.width = offW;
     off.height = offH;
@@ -72,17 +73,21 @@ export class ParticleGreeting {
     octx.fillStyle = '#ffffff';
     octx.textAlign = 'center';
     octx.textBaseline = 'middle';
-    octx.font = `italic 600 ${fontSize}px "Playfair Display", Georgia, "Times New Roman", serif`;
+    octx.font = `400 ${fontSize}px "Great Vibes", "Brush Script MT", "Segoe Script", "Playfair Display", Georgia, cursive`;
 
     const midX = offW * 0.5;
-    const line1Y = offH * 0.5 - lineGap * 0.5;
-    const line2Y = offH * 0.5 + lineGap * 0.5;
+    const midY = offH * 0.52;
 
-    octx.fillText('Merry', midX, line1Y);
-    octx.fillText('Christmas', midX, line2Y);
+    if (twoLines) {
+      const gap = fontSize * 0.92;
+      octx.fillText('Merry', midX, midY - gap * 0.5);
+      octx.fillText('Christmas', midX, midY + gap * 0.5);
+    } else {
+      octx.fillText('Merry Christmas', midX, midY);
+    }
 
     const imgData = octx.getImageData(0, 0, offW, offH).data;
-    const step = fontSize >= 52 ? 3 : 2;
+    const step = fontSize >= 56 ? 2 : 1;
     const rawTargets = [];
     let minX = Infinity;
     let maxX = -Infinity;
@@ -90,21 +95,31 @@ export class ParticleGreeting {
     for (let y = 0; y < offH; y += step) {
       for (let x = 0; x < offW; x += step) {
         const alpha = imgData[(y * offW + x) * 4 + 3];
-        if (alpha > 110) {
+        if (alpha > 85) {
           const tx = regionCenterX + (x - midX);
-          const ty = regionCenterY + (y - offH * 0.5);
+          const ty = regionCenterY + (y - midY);
           if (tx < minX) minX = tx;
           if (tx > maxX) maxX = tx;
-          rawTargets.push({ tx, ty });
+          rawTargets.push({ tx, ty, alpha });
         }
       }
     }
 
-    const rightMargin = Math.max(16, w * 0.035);
-    const shiftX = maxX > w - rightMargin ? w - rightMargin - maxX : 0;
-    this.centerX = regionCenterX + shiftX;
+    // Ensure the cursive text stays cleanly inside the right edge without crowding the tree
+    const rightMargin = Math.max(20, w * 0.038);
+    const minLeftX = isPortrait ? w * 0.25 : w * 0.61;
+    let shiftX = 0;
+    if (maxX > w - rightMargin) {
+      shiftX = w - rightMargin - maxX;
+    }
+    if (minX + shiftX < minLeftX) {
+      shiftX = minLeftX - minX;
+    }
 
-    const maxParticles = 1650;
+    this.centerX = (minX + maxX) * 0.5 + shiftX;
+    this.textWidth = Math.max(120, maxX - minX);
+
+    const maxParticles = 2100;
     const stride = rawTargets.length > maxParticles ? rawTargets.length / maxParticles : 1;
 
     this.particles = [];
@@ -112,17 +127,21 @@ export class ParticleGreeting {
 
     for (let idx = 0; idx < rawTargets.length; idx += stride) {
       const sample = rawTargets[Math.floor(idx)];
-      const tx = sample.tx + shiftX;
-      const ty = sample.ty;
+      // Slight stardust micro-jitter gives that glittering handwritten-dust texture
+      const tx = sample.tx + shiftX + (Math.random() - 0.5) * 1.1;
+      const ty = sample.ty + (Math.random() - 0.5) * 1.1;
       const xProgress = (sample.tx - minX) / spanX;
 
       const scatterAngle = Math.random() * Math.PI * 2;
-      const scatterDist = 36 + Math.random() * 95;
-      const startDx = Math.cos(scatterAngle) * scatterDist + 22;
-      const startDy = Math.sin(scatterAngle) * scatterDist - 10;
+      const scatterDist = 28 + Math.random() * 82;
+      const startDx = Math.cos(scatterAngle) * scatterDist + 24;
+      const startDy = Math.sin(scatterAngle) * scatterDist - 8;
 
       const color = TEXT_YELLOWS[Math.floor(Math.random() * TEXT_YELLOWS.length)];
-      const baseSize = fontSize >= 48 ? 4.4 + Math.random() * 2.5 : 3.4 + Math.random() * 2.0;
+      const isSparkle = Math.random() < 0.14;
+      const baseSize = isSparkle
+        ? 3.4 + Math.random() * 2.2
+        : 1.7 + Math.random() * 1.7;
 
       this.particles.push({
         tx,
@@ -133,13 +152,13 @@ export class ParticleGreeting {
         oy: 0,
         vx: 0,
         vy: 0,
-        delay: 0.1 + xProgress * 0.42 + Math.random() * 0.12,
-        duration: 0.72 + Math.random() * 0.28,
+        delay: 0.14 + xProgress * 0.5 + Math.random() * 0.12,
+        duration: 0.68 + Math.random() * 0.28,
         size: baseSize,
-        twinkleSpeed: 1.6 + Math.random() * 2.5,
+        twinkleSpeed: 1.4 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        orbitRadius: 0.35 + Math.random() * 0.55,
-        sprite: getGlowSprite(color, 24, 0.4),
+        orbitRadius: 0.22 + Math.random() * 0.45,
+        sprite: getPinpointSprite(color, 20, isSparkle ? 0.36 : 0.28),
       });
     }
   }
@@ -152,7 +171,6 @@ export class ParticleGreeting {
       const p = this.particles[i];
       if (this.elapsed < p.delay) continue;
 
-      // Return pointer-displaced offset smoothly back to 0
       p.vx += -p.ox * 24 * stepDt;
       p.vy += -p.oy * 24 * stepDt;
 
@@ -162,10 +180,10 @@ export class ParticleGreeting {
         const pdx = curX - pointer.x;
         const pdy = curY - pointer.y;
         const distSq = pdx * pdx + pdy * pdy;
-        const radius = 68;
+        const radius = 64;
         if (distSq > 0.1 && distSq < radius * radius) {
           const dist = Math.sqrt(distSq);
-          const force = (1 - dist / radius) * 320 * stepDt;
+          const force = (1 - dist / radius) * 300 * stepDt;
           p.vx += (pdx / dist) * force;
           p.vy += (pdy / dist) * force;
         }
@@ -185,11 +203,11 @@ export class ParticleGreeting {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    const glowFade = Math.max(0, Math.min(1, (this.elapsed - 0.25) / 0.9));
+    const glowFade = Math.max(0, Math.min(1, (this.elapsed - 0.3) / 0.85));
     if (glowFade > 0) {
-      const glowW = Math.min(this.width * 0.38, 390);
-      const glowH = glowW * 0.55;
-      ctx.globalAlpha = 0.16 * glowFade;
+      const glowW = this.textWidth * 1.18;
+      const glowH = Math.min(130, glowW * 0.32);
+      ctx.globalAlpha = 0.12 * glowFade;
       ctx.drawImage(
         this.glowSprite,
         this.centerX - glowW * 0.5,
@@ -209,12 +227,12 @@ export class ParticleGreeting {
       const x = p.tx + p.startDx * (1 - ease) + p.ox;
       const y = p.ty + p.startDy * (1 - ease) + p.oy;
 
-      const twinkle = 0.76 + 0.24 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
-      const jx = Math.cos(time * 1.6 + p.twinklePhase) * p.orbitRadius;
-      const jy = Math.sin(time * 1.9 + p.twinklePhase) * p.orbitRadius;
+      const twinkle = 0.72 + 0.28 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
+      const jx = Math.cos(time * 1.5 + p.twinklePhase) * p.orbitRadius;
+      const jy = Math.sin(time * 1.8 + p.twinklePhase) * p.orbitRadius;
       const drawSize = p.size * (0.92 + 0.18 * twinkle);
 
-      ctx.globalAlpha = 0.96 * Math.min(1, t * 1.6) * twinkle;
+      ctx.globalAlpha = 0.95 * Math.min(1, t * 1.6) * twinkle;
       ctx.drawImage(
         p.sprite,
         x + jx - drawSize * 0.5,

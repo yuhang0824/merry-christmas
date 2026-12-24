@@ -1,10 +1,10 @@
 /**
- * Pre-rendered radial glow sprites for high-FPS particle rendering.
+ * Pre-rendered crisp pinpoint and soft glow sprites for ultra-fine stardust rendering.
  */
 const spriteCache = new Map();
 
-export function getGlowSprite(color, size = 32, coreRatio = 0.28) {
-  const key = `${color}|${size}|${coreRatio}`;
+export function getPinpointSprite(color, size = 24, coreRatio = 0.22) {
+  const key = `pin|${color}|${size}|${coreRatio}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
 
@@ -17,7 +17,7 @@ export function getGlowSprite(color, size = 32, coreRatio = 0.28) {
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(coreRatio, color);
-  grad.addColorStop(0.6, hexToRgba(color, 0.35));
+  grad.addColorStop(0.52, hexToRgba(color, 0.28));
   grad.addColorStop(1, hexToRgba(color, 0));
 
   ctx.fillStyle = grad;
@@ -27,7 +27,7 @@ export function getGlowSprite(color, size = 32, coreRatio = 0.28) {
   return canvas;
 }
 
-export function getSoftSprite(color, size = 48) {
+export function getSoftSprite(color, size = 64) {
   const key = `soft|${color}|${size}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
@@ -39,9 +39,9 @@ export function getSoftSprite(color, size = 48) {
   const half = size / 2;
 
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, hexToRgba(color, 0.9));
-  grad.addColorStop(0.35, hexToRgba(color, 0.45));
-  grad.addColorStop(0.7, hexToRgba(color, 0.12));
+  grad.addColorStop(0, hexToRgba(color, 0.78));
+  grad.addColorStop(0.32, hexToRgba(color, 0.32));
+  grad.addColorStop(0.68, hexToRgba(color, 0.08));
   grad.addColorStop(1, hexToRgba(color, 0));
 
   ctx.fillStyle = grad;

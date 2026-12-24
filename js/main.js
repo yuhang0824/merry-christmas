@@ -8,8 +8,6 @@ const ctx = canvas.getContext('2d', { alpha: false });
 
 const btnReplay = document.getElementById('btn-replay');
 const btnToggle = document.getElementById('btn-toggle');
-const iconPause = document.getElementById('icon-pause');
-const iconPlay = document.getElementById('icon-play');
 
 const sky = new SkyAndMountains();
 const aurora = new ParticleAurora();
@@ -57,7 +55,7 @@ function renderFrame(dt) {
 
   sky.drawSky(ctx, elapsedTime);
   aurora.draw(ctx, elapsedTime);
-  sky.drawMountains(ctx);
+  sky.drawMountains(ctx, elapsedTime);
   tree.draw(ctx, elapsedTime, pointer);
   greeting.draw(ctx, elapsedTime);
 }
@@ -74,9 +72,7 @@ function loop(timestamp) {
 function setPaused(nextPaused) {
   isPaused = nextPaused;
   btnToggle.setAttribute('aria-pressed', String(isPaused));
-  btnToggle.setAttribute('aria-label', isPaused ? 'Play animation' : 'Pause animation');
-  iconPause.classList.toggle('hidden', isPaused);
-  iconPlay.classList.toggle('hidden', !isPaused);
+  btnToggle.textContent = isPaused ? '继续动画' : '暂停动画';
 }
 
 btnToggle.addEventListener('click', () => {
@@ -105,17 +101,14 @@ window.addEventListener('pointerleave', () => {
   pointer.active = false;
 });
 
-// Initialize layout immediately
 handleResize();
 
-// Re-sample particle text once web fonts finish loading so typography is ultra-crisp
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
     greeting.resize(width, height);
   });
 }
 
-// Respect reduced motion preference: jump straight to assembled scene and pause gently
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 if (reducedMotion && reducedMotion.matches) {
   for (let i = 0; i < 90; i++) {
