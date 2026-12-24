@@ -1,4 +1,4 @@
-import { getPinpointSprite, getSoftSprite } from './sprites.js';
+import { getPinpointSprite, getSoftSprite } from './sprites.js?v=6';
 
 // Synchronized opening choreography timeline (seconds)
 export const TIMELINE = {
@@ -62,6 +62,7 @@ export class ParticleChristmasTree {
     this.scanRingParticles = [];
     this.rippleSparks = [];
     this.boughParticles = [];
+    this.innerSpineParticles = [];
     this.garlandParticles = [];
     this.bulbParticles = [];
     this.ornamentParticles = [];
@@ -81,10 +82,10 @@ export class ParticleChristmasTree {
     const isPortrait = height > width && width < 768;
     this.centerX = width * 0.5;
     this.treeHeight = isPortrait
-      ? Math.min(height * 0.56, width * 1.24)
+      ? Math.min(height * 0.52, width * 1.15)
       : Math.min(height * 0.71, width * 0.54);
     this.trunkHeight = Math.max(36, this.treeHeight * 0.11);
-    this.baseY = isPortrait ? height * 0.86 : height * 0.855;
+    this.baseY = isPortrait ? height * 0.88 : height * 0.855;
     this.baseRadius = this.treeHeight * 0.37;
     this.starY = this.baseY - this.treeHeight - Math.max(16, this.treeHeight * 0.036);
 
@@ -92,6 +93,7 @@ export class ParticleChristmasTree {
     this._buildScanRing();
     this._buildRippleSparks();
     this._buildLayeredBoughs();
+    this._buildInnerTrunkSpine();
     this._buildDrapedGarlands();
     this._buildRichOrnaments();
     this._buildRealisticTrunk();
@@ -169,9 +171,9 @@ export class ParticleChristmasTree {
         ribbonSpreadR: (Math.random() - 0.5) * 68 * (0.45 + trailFrac),
         ribbonSpreadY: (Math.random() - 0.5) * 58 * (0.45 + trailFrac),
         looseOrbitAmp: 6 + Math.random() * 18,
-        size: isSeed ? 4.2 + Math.random() * 2.4 : 2.1 + Math.random() * 3.0,
+        size: isSeed ? 3.2 + Math.random() * 1.8 : 1.65 + Math.random() * 2.1,
         twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 24, isSeed ? 0.36 : 0.3),
+        sprite: getPinpointSprite(color, 40, isSeed ? 0.48 : 0.44),
       });
     }
   }
@@ -191,10 +193,10 @@ export class ParticleChristmasTree {
         orbitSpeed: 1.6 + Math.random() * 1.1,
         radiusJitter: isTrailingSpark ? 0.72 + Math.random() * 0.36 : 0.94 + Math.random() * 0.14,
         yLag: isTrailingSpark ? 0.012 + Math.random() * 0.055 : (Math.random() - 0.5) * 0.012,
-        size: isTrailingSpark ? 1.8 + Math.random() * 2.2 : 3.0 + Math.random() * 3.2,
+        size: isTrailingSpark ? 1.45 + Math.random() * 1.6 : 2.3 + Math.random() * 2.3,
         isTrailingSpark,
         twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 24, isTrailingSpark ? 0.28 : 0.42),
+        sprite: getPinpointSprite(color, 40, isTrailingSpark ? 0.42 : 0.5),
       });
     }
   }
@@ -209,9 +211,9 @@ export class ParticleChristmasTree {
         angle,
         speedMul: 0.92 + Math.random() * 0.16,
         radialJitter: (Math.random() - 0.5) * 14,
-        size: 2.2 + Math.random() * 2.8,
+        size: 1.8 + Math.random() * 2.0,
         phase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 20, 0.38),
+        sprite: getPinpointSprite(color, 40, 0.48),
       });
     }
   }
@@ -266,16 +268,16 @@ export class ParticleChristmasTree {
               // Bright frosted lavender/lilac top edge makes every tier skirt stand out cleanly!
               yOffset = 0.008 + Math.random() * 0.014;
               palette = t > 0.3 || tierFrac > 0.6 ? LIGHT_PURPLES : MID_PURPLES;
-              alpha = 0.74 + Math.random() * 0.24;
-              size = 2.6 + Math.random() * 2.4;
+              alpha = 0.78 + Math.random() * 0.2;
+              size = 1.9 + Math.random() * 1.7;
             } else {
               const isUnderShadow = Math.random() < 0.44;
               yOffset = isUnderShadow
                 ? -(0.008 + Math.random() * 0.022)
                 : (Math.random() - 0.5) * 0.018;
               palette = isUnderShadow ? DEEP_PURPLES : MID_PURPLES;
-              alpha = isUnderShadow ? 0.36 + Math.random() * 0.28 : 0.52 + Math.random() * 0.36;
-              size = isUnderShadow ? 1.9 + Math.random() * 1.8 : 2.2 + Math.random() * 2.1;
+              alpha = isUnderShadow ? 0.42 + Math.random() * 0.28 : 0.58 + Math.random() * 0.34;
+              size = isUnderShadow ? 1.4 + Math.random() * 1.3 : 1.6 + Math.random() * 1.5;
             }
 
             const yNorm = Math.min(1.0, boughY + yOffset);
@@ -290,7 +292,7 @@ export class ParticleChristmasTree {
               alpha,
               twinkleSpeed: 1.1 + Math.random() * 2.5,
               twinklePhase: Math.random() * Math.PI * 2,
-              sprite: getPinpointSprite(color, 20, isTopRim ? 0.34 : 0.26),
+              sprite: getPinpointSprite(color, 40, isTopRim ? 0.48 : 0.44),
             });
           }
         }
@@ -310,11 +312,11 @@ export class ParticleChristmasTree {
           tierIndex: tier,
           r,
           angle: a,
-          size: 2.5 + Math.random() * 2.2,
-          alpha: 0.72 + Math.random() * 0.26,
+          size: 1.8 + Math.random() * 1.6,
+          alpha: 0.76 + Math.random() * 0.22,
           twinkleSpeed: 1.5 + Math.random() * 2.6,
           twinklePhase: Math.random() * Math.PI * 2,
-          sprite: getPinpointSprite(color, 20, 0.35),
+          sprite: getPinpointSprite(color, 40, 0.48),
         });
       }
     }
@@ -334,11 +336,11 @@ export class ParticleChristmasTree {
         tierIndex: 0,
         r,
         angle,
-        size: 2.0 + Math.random() * 2.0,
-        alpha: 0.32 + Math.random() * 0.3,
+        size: 1.5 + Math.random() * 1.4,
+        alpha: 0.36 + Math.random() * 0.3,
         twinkleSpeed: 1.2 + Math.random() * 2.4,
         twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 20, 0.24),
+        sprite: getPinpointSprite(color, 40, 0.42),
       });
     }
 
@@ -356,11 +358,48 @@ export class ParticleChristmasTree {
         tierIndex: tierCount,
         r,
         angle,
-        size: 2.3 + Math.random() * 2.4,
-        alpha: 0.72 + Math.random() * 0.28,
+        size: 1.7 + Math.random() * 1.6,
+        alpha: 0.78 + Math.random() * 0.22,
         twinkleSpeed: 1.8 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 20, 0.36),
+        sprite: getPinpointSprite(color, 40, 0.48),
+      });
+    }
+  }
+
+  /**
+   * Dense central woody & glowing purple-core "trunk" column running straight up through
+   * the middle axis of the Christmas tree from base to crown, giving rich structural fullness.
+   */
+  _buildInnerTrunkSpine() {
+    this.innerSpineParticles = [];
+    const baseTrunkR = Math.max(11, this.baseRadius * 0.082);
+    const spineCount = 780;
+    const warmLowerSpine = ['#b87344', '#9a582e', '#c98856', '#7c4b5e'];
+    const purpleSpine = ['#7c3aed', '#8b5cf6', '#a855f7', '#c084fc', '#d8b4fe'];
+
+    for (let i = 0; i < spineCount; i++) {
+      const yNorm = Math.pow(Math.random(), 0.92) * 0.92; // denser in lower & mid trunk, tapering to spire
+      const colRadius = Math.max(2.2, baseTrunkR * (0.78 - yNorm * 0.62));
+      const angle = Math.random() * Math.PI * 2;
+      // Concentrate heavily on the outer bark cylinder + solid interior fill
+      const radialBias = Math.random() < 0.7 ? 0.75 + Math.random() * 0.3 : Math.random() * 0.75;
+      const r = colRadius * radialBias;
+
+      // Lower section shows warm woody copper-bark peeking through; transitions gracefully into luminous purple trunk core upward
+      const useWoody = yNorm < 0.38 && Math.random() < (1 - yNorm / 0.42);
+      const pal = useWoody ? warmLowerSpine : purpleSpine;
+      const color = pal[Math.floor(Math.random() * pal.length)];
+
+      this.innerSpineParticles.push({
+        yNorm,
+        r,
+        angle,
+        size: 1.55 + Math.random() * 1.45,
+        alpha: useWoody ? 0.56 + Math.random() * 0.34 : 0.48 + Math.random() * 0.38,
+        twinkleSpeed: 1.1 + Math.random() * 2.2,
+        twinklePhase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 40, 0.46),
       });
     }
   }
@@ -390,9 +429,9 @@ export class ParticleChristmasTree {
           yNorm,
           r: tierOuterR + (Math.random() - 0.5) * 4,
           angle,
-          size: 2.1 + Math.random() * 1.9,
+          size: 1.65 + Math.random() * 1.4,
           twinklePhase: Math.random() * Math.PI * 2,
-          sprite: getPinpointSprite(color, 18, 0.34),
+          sprite: getPinpointSprite(color, 40, 0.48),
         });
       }
     }
@@ -418,8 +457,8 @@ export class ParticleChristmasTree {
       const angle = b * 2.39996 + tier * 0.9;
       const radius = 6.8 + Math.random() * 3.8 * (1 - tierFrac * 0.3);
       const color = BAUBLE_COLORS[b % BAUBLE_COLORS.length];
-      const sprite = getPinpointSprite(color, 18, 0.4);
-      const glintSprite = getPinpointSprite('#ffffff', 16, 0.45);
+      const sprite = getPinpointSprite(color, 40, 0.5);
+      const glintSprite = getPinpointSprite('#ffffff', 40, 0.52);
 
       // Tiny hanging thread + cap at top of bauble
       for (let h = 1; h <= 3; h++) {
@@ -429,9 +468,9 @@ export class ParticleChristmasTree {
           angle,
           dx: 0,
           dy: -radius - h * 2.1,
-          size: 1.6,
+          size: 1.25,
           phase: b,
-          sprite: getPinpointSprite('#fde68a', 14, 0.38),
+          sprite: getPinpointSprite('#fde68a', 32, 0.48),
         });
       }
 
@@ -445,7 +484,7 @@ export class ParticleChristmasTree {
           angle,
           dx: Math.cos(a) * radius,
           dy: Math.sin(a) * radius,
-          size: 2.5 + Math.random() * 0.9,
+          size: 1.85 + Math.random() * 0.7,
           phase: b + k * 0.2,
           sprite,
         });
@@ -461,7 +500,7 @@ export class ParticleChristmasTree {
           angle,
           dx: Math.cos(a) * d,
           dy: Math.sin(a) * d,
-          size: 2.2 + Math.random() * 1.1,
+          size: 1.65 + Math.random() * 0.85,
           phase: b + k,
           sprite,
         });
@@ -472,7 +511,7 @@ export class ParticleChristmasTree {
         angle,
         dx: -radius * 0.34,
         dy: -radius * 0.34,
-        size: 4.2,
+        size: 3.1,
         phase: b * 1.3,
         sprite: glintSprite,
       });
@@ -492,7 +531,7 @@ export class ParticleChristmasTree {
       const angle = c * 2.75 + 0.55;
       const len = 13 + Math.random() * 7;
       const color = ICICLE_COLORS[c % ICICLE_COLORS.length];
-      const sprite = getPinpointSprite(color, 18, 0.36);
+      const sprite = getPinpointSprite(color, 40, 0.48);
 
       for (let k = 0; k < 8; k++) {
         const f = k / 7;
@@ -503,7 +542,7 @@ export class ParticleChristmasTree {
           angle,
           dx: (k % 2 === 0 ? -1 : 1) * spread * 0.5,
           dy: f * len,
-          size: 2.4 - f * 0.9,
+          size: 1.9 - f * 0.7,
           phase: c + f * 2,
           sprite,
         });
@@ -523,29 +562,29 @@ export class ParticleChristmasTree {
       const r = tierOuterR * (0.68 + Math.random() * 0.25);
       const angle = g * 2.15 + 1.1;
       const half = 6.4;
-      const boxSprite = getPinpointSprite('#e9d5ff', 16, 0.38);
-      const ribbonSprite = getPinpointSprite('#fde047', 16, 0.42);
+      const boxSprite = getPinpointSprite('#e9d5ff', 36, 0.48);
+      const ribbonSprite = getPinpointSprite('#fde047', 36, 0.52);
 
       // Perimeter square
       for (let s = 0; s < 4; s++) {
         const f = (s / 3) * 2 - 1;
         this.ornamentParticles.push(
-          { yNorm, r, angle, dx: f * half, dy: -half, size: 2.1, phase: g, sprite: boxSprite },
-          { yNorm, r, angle, dx: f * half, dy: half, size: 2.1, phase: g, sprite: boxSprite },
-          { yNorm, r, angle, dx: -half, dy: f * half, size: 2.1, phase: g, sprite: boxSprite },
-          { yNorm, r, angle, dx: half, dy: f * half, size: 2.1, phase: g, sprite: boxSprite }
+          { yNorm, r, angle, dx: f * half, dy: -half, size: 1.65, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: f * half, dy: half, size: 1.65, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: -half, dy: f * half, size: 1.65, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: half, dy: f * half, size: 1.65, phase: g, sprite: boxSprite }
         );
       }
       // Golden ribbon cross & bow loops on top
       for (let s = -1; s <= 1; s++) {
         this.ornamentParticles.push(
-          { yNorm, r, angle, dx: 0, dy: s * half * 0.65, size: 2.2, phase: g, sprite: ribbonSprite },
-          { yNorm, r, angle, dx: s * half * 0.65, dy: 0, size: 2.2, phase: g, sprite: ribbonSprite }
+          { yNorm, r, angle, dx: 0, dy: s * half * 0.65, size: 1.75, phase: g, sprite: ribbonSprite },
+          { yNorm, r, angle, dx: s * half * 0.65, dy: 0, size: 1.75, phase: g, sprite: ribbonSprite }
         );
       }
       this.ornamentParticles.push(
-        { yNorm, r, angle, dx: -3.0, dy: -half - 2.6, size: 2.6, phase: g, sprite: ribbonSprite },
-        { yNorm, r, angle, dx: 3.0, dy: -half - 2.6, size: 2.6, phase: g, sprite: ribbonSprite }
+        { yNorm, r, angle, dx: -3.0, dy: -half - 2.6, size: 2.0, phase: g, sprite: ribbonSprite },
+        { yNorm, r, angle, dx: 3.0, dy: -half - 2.6, size: 2.0, phase: g, sprite: ribbonSprite }
       );
     }
 
@@ -561,7 +600,7 @@ export class ParticleChristmasTree {
       const r = tierOuterR * (0.85 + Math.random() * 0.15);
       const angle = st * 2.58 + 0.3;
       const arm = 5.5;
-      const starSprite = getPinpointSprite('#fef08a', 16, 0.4);
+      const starSprite = getPinpointSprite('#fef08a', 36, 0.5);
 
       const offsets = [
         [0, 0],
@@ -581,7 +620,7 @@ export class ParticleChristmasTree {
           angle,
           dx: offsets[k][0],
           dy: offsets[k][1],
-          size: k === 0 ? 3.0 : 1.7,
+          size: k === 0 ? 2.4 : 1.35,
           phase: st + k * 0.3,
           sprite: starSprite,
         });
@@ -606,10 +645,10 @@ export class ParticleChristmasTree {
         yNorm,
         r,
         angle,
-        size: 5.5 + Math.random() * 3.4,
+        size: 3.8 + Math.random() * 2.5,
         twinkleSpeed: 1.5 + Math.random() * 2.6,
         twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 24, 0.36),
+        sprite: getPinpointSprite(color, 44, 0.48),
       });
     }
   }
@@ -618,9 +657,9 @@ export class ParticleChristmasTree {
     this.trunkParticles = [];
     const baseTrunkR = Math.max(11, this.baseRadius * 0.082);
     const furrowCount = 14;
-    const count = 460;
+    const count = 780;
 
-    // 1. Textured 3D bark body (vertical ridges + deep walnut crevices + flared root buttresses)
+    // 1. Dense crisp 3D bark body (vertical ridges + deep walnut crevices + flared root buttresses)
     for (let i = 0; i < count; i++) {
       const hFrac = Math.random(); // 0 = flared ground roots, 1 = top beneath Tier 0
       const angle = Math.random() * Math.PI * 2;
@@ -636,7 +675,7 @@ export class ParticleChristmasTree {
         taper *
         rootButtress *
         (isRidge ? 0.96 + Math.random() * 0.1 : 0.8 + Math.random() * 0.1);
-      const r = Math.random() < 0.82 ? surfaceR : surfaceR * (0.38 + Math.random() * 0.52);
+      const r = Math.random() < 0.82 ? surfaceR : surfaceR * (0.35 + Math.random() * 0.55);
 
       let color;
       if (hFrac > 0.8 && Math.random() < 0.25) {
@@ -651,15 +690,15 @@ export class ParticleChristmasTree {
         r,
         angle,
         isRim: false,
-        size: isRidge ? 2.2 + Math.random() * 1.9 : 1.8 + Math.random() * 1.4,
-        alpha: isRidge ? 0.64 + Math.random() * 0.34 : 0.4 + Math.random() * 0.28,
+        size: isRidge ? 1.65 + Math.random() * 1.4 : 1.35 + Math.random() * 1.1,
+        alpha: isRidge ? 0.68 + Math.random() * 0.3 : 0.45 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 18, 0.28),
+        sprite: getPinpointSprite(color, 36, 0.46),
       });
     }
 
-    // 2. Reinforced outer bark shell particles so the left/right trunk edges & root contours read boldly!
-    const rimCount = 240;
+    // 2. Reinforced crisp outer bark shell particles so left/right trunk edges & root contours read boldly!
+    const rimCount = 340;
     const rimColors = ['#e0a168', '#d48d52', '#c98249', '#f0bc88'];
     for (let i = 0; i < rimCount; i++) {
       const hFrac = i / (rimCount - 1);
@@ -675,18 +714,18 @@ export class ParticleChristmasTree {
         r,
         angle,
         isRim: true,
-        size: 2.6 + Math.random() * 1.8,
-        alpha: 0.78 + Math.random() * 0.22,
+        size: 1.95 + Math.random() * 1.35,
+        alpha: 0.82 + Math.random() * 0.18,
         phase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 20, 0.36),
+        sprite: getPinpointSprite(color, 40, 0.5),
       });
     }
 
     // 3. Flared root tendrils anchoring solidly into the dark ground
     for (let root = 0; root < 4; root++) {
       const rootAngle = (root / 4) * Math.PI * 2 + 0.4;
-      for (let k = 0; k < 18; k++) {
-        const t = k / 17;
+      for (let k = 0; k < 22; k++) {
+        const t = k / 21;
         const r = baseTrunkR * (1.22 + t * 1.25);
         const color = t < 0.55 ? TRUNK_RIDGES[k % TRUNK_RIDGES.length] : TRUNK_GROOVES[k % TRUNK_GROOVES.length];
         this.trunkParticles.push({
@@ -694,10 +733,10 @@ export class ParticleChristmasTree {
           r,
           angle: rootAngle + (Math.random() - 0.5) * 0.26,
           isRim: t < 0.45,
-          size: 2.2 - t * 0.6,
-          alpha: 0.68 - t * 0.42,
+          size: 1.7 - t * 0.45,
+          alpha: 0.72 - t * 0.42,
           phase: root + k,
-          sprite: getPinpointSprite(color, 18, 0.3),
+          sprite: getPinpointSprite(color, 36, 0.46),
         });
       }
     }
@@ -727,13 +766,13 @@ export class ParticleChristmasTree {
         const y = a.y + (b.y - a.y) * f;
         const color = STAR_YELLOWS[Math.floor(Math.random() * STAR_YELLOWS.length)];
         this.starParticles.push({
-          ox: x + (Math.random() - 0.5) * 0.9,
-          oy: y + (Math.random() - 0.5) * 0.9,
-          size: 2.8 + Math.random() * 2.2,
+          ox: x + (Math.random() - 0.5) * 0.75,
+          oy: y + (Math.random() - 0.5) * 0.75,
+          size: 2.1 + Math.random() * 1.6,
           twinkleSpeed: 2.0 + Math.random() * 2.8,
           twinklePhase: Math.random() * Math.PI * 2,
-          orbitAmp: 0.25 + Math.random() * 0.42,
-          sprite: getPinpointSprite(color, 20, 0.38),
+          orbitAmp: 0.2 + Math.random() * 0.35,
+          sprite: getPinpointSprite(color, 40, 0.52),
         });
       }
     }
@@ -746,13 +785,13 @@ export class ParticleChristmasTree {
         const f = s / steps;
         const color = STAR_YELLOWS[Math.floor(Math.random() * STAR_YELLOWS.length)];
         this.starParticles.push({
-          ox: v.x * f + (Math.random() - 0.5) * 1.1,
-          oy: v.y * f + (Math.random() - 0.5) * 1.1,
-          size: 2.1 + Math.random() * 1.8,
+          ox: v.x * f + (Math.random() - 0.5) * 0.9,
+          oy: v.y * f + (Math.random() - 0.5) * 0.9,
+          size: 1.6 + Math.random() * 1.35,
           twinkleSpeed: 1.8 + Math.random() * 2.5,
           twinklePhase: Math.random() * Math.PI * 2,
-          orbitAmp: 0.32 + Math.random() * 0.5,
-          sprite: getPinpointSprite(color, 20, 0.34),
+          orbitAmp: 0.25 + Math.random() * 0.4,
+          sprite: getPinpointSprite(color, 40, 0.5),
         });
       }
     }
@@ -765,11 +804,11 @@ export class ParticleChristmasTree {
       this.starParticles.push({
         ox: Math.cos(a) * dist,
         oy: Math.sin(a) * dist,
-        size: 2.3 + Math.random() * 2.8,
+        size: 1.75 + Math.random() * 2.0,
         twinkleSpeed: 2.2 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        orbitAmp: 0.4 + Math.random() * 0.75,
-        sprite: getPinpointSprite(color, 20, 0.36),
+        orbitAmp: 0.3 + Math.random() * 0.55,
+        sprite: getPinpointSprite(color, 40, 0.5),
       });
     }
   }
@@ -1052,11 +1091,11 @@ export class ParticleChristmasTree {
 
     const overallTreeFade = smoothstep(TIMELINE.TREE_START, TIMELINE.TREE_END, introTime);
 
-    // Soft purple aura & pearly upper crown glow
+    // Very restrained ambient aura so crisp particles never look washed out or foggy on phones
     if (overallTreeFade > 0.01) {
-      const auraW = this.baseRadius * 2.75;
-      const auraH = treeH * 1.1;
-      ctx.globalAlpha = 0.26 * overallTreeFade;
+      const auraW = this.baseRadius * 2.3;
+      const auraH = treeH * 1.02;
+      ctx.globalAlpha = 0.12 * overallTreeFade;
       ctx.drawImage(
         this.treeAuraSprite,
         cx - auraW * 0.5,
@@ -1065,9 +1104,9 @@ export class ParticleChristmasTree {
         auraH
       );
 
-      const crownSize = treeH * 0.36;
+      const crownSize = treeH * 0.28;
       const crownFade = smoothstep(TIMELINE.TREE_START, TIMELINE.TREE_START + 0.9, introTime);
-      ctx.globalAlpha = 0.3 * crownFade;
+      ctx.globalAlpha = 0.14 * crownFade;
       ctx.drawImage(
         this.crownAuraSprite,
         cx - crownSize * 0.5,
@@ -1146,8 +1185,30 @@ export class ParticleChristmasTree {
       }
     }
 
-    // 2. Layered 8-tier realistic purple pine boughs (generated strictly top-to-bottom!)
+    // 2. Layered 8-tier realistic purple pine boughs + dense central trunk spine (woven by descending light-ring!)
     if (introTime >= TIMELINE.TREE_START) {
+      // 2a. Dense central woody/purple trunk column running vertically through the middle of the tree
+      for (let i = 0; i < this.innerSpineParticles.length; i++) {
+        const sp = this.innerSpineParticles[i];
+        const ease = this._topDownReveal(introTime, sp.yNorm, 0);
+        if (ease <= 0.01) continue;
+
+        const theta = sp.angle + rotY;
+        const x3d = Math.cos(theta) * sp.r;
+        const z3d = Math.sin(theta) * sp.r;
+        const scale = focal / (focal + z3d);
+
+        const sx = cx + x3d * scale;
+        const sy = baseY - sp.yNorm * treeH;
+        const depth = 0.5 + 0.5 * ((z3d + 16) / 32);
+        const twinkle = 0.78 + 0.22 * Math.sin(time * sp.twinkleSpeed + sp.twinklePhase);
+        const drawSize = sp.size * scale;
+
+        ctx.globalAlpha = Math.min(0.95, sp.alpha * depth * twinkle * ease);
+        ctx.drawImage(sp.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+      }
+
+      // 2b. 8 sculpted purple spruce tiers
       for (let i = 0; i < this.boughParticles.length; i++) {
         const p = this.boughParticles[i];
         const ease = this._topDownReveal(introTime, p.yNorm, 0);
@@ -1261,8 +1322,8 @@ export class ParticleChristmasTree {
           : 0;
       const pulse = 0.94 + 0.08 * Math.sin(time * 2.2) + rippleFlare * 0.45;
 
-      const haloSize = Math.max(80, treeH * 0.17) * pulse * starEase;
-      ctx.globalAlpha = Math.min(0.95, (0.45 + rippleFlare * 0.5) * starEase);
+      const haloSize = Math.max(58, treeH * 0.125) * pulse * starEase;
+      ctx.globalAlpha = Math.min(0.85, (0.28 + rippleFlare * 0.45) * starEase);
       ctx.drawImage(
         this.starGlowSprite,
         starX - haloSize * 0.5,

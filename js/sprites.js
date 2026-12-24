@@ -1,10 +1,11 @@
 /**
- * Pre-rendered crisp pinpoint and soft glow sprites for ultra-fine stardust rendering.
+ * High-resolution crisp particle sprites with sharp jewel-like cores and minimal haze,
+ * tuned for ultra-sharp clarity on both desktop and 3x HiDPI mobile screens.
  */
 const spriteCache = new Map();
 
-export function getPinpointSprite(color, size = 24, coreRatio = 0.22) {
-  const key = `pin|${color}|${size}|${coreRatio}`;
+export function getPinpointSprite(color, size = 48, coreRatio = 0.44) {
+  const key = `crisp|${color}|${size}|${coreRatio}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
 
@@ -14,11 +15,14 @@ export function getPinpointSprite(color, size = 24, coreRatio = 0.22) {
   const ctx = canvas.getContext('2d');
   const half = size / 2;
 
+  // Crisp bright core + tight saturated edge -> sharp, sparkling particles instead of milky haze
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(coreRatio, color);
-  grad.addColorStop(0.52, hexToRgba(color, 0.28));
-  grad.addColorStop(1, hexToRgba(color, 0));
+  grad.addColorStop(0.0, '#ffffff');
+  grad.addColorStop(Math.min(0.32, coreRatio * 0.62), '#ffffff');
+  grad.addColorStop(Math.min(0.56, coreRatio * 1.15), color);
+  grad.addColorStop(0.7, hexToRgba(color, 0.48));
+  grad.addColorStop(0.84, hexToRgba(color, 0.08));
+  grad.addColorStop(1.0, hexToRgba(color, 0));
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -39,10 +43,10 @@ export function getSoftSprite(color, size = 64) {
   const half = size / 2;
 
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, hexToRgba(color, 0.78));
-  grad.addColorStop(0.32, hexToRgba(color, 0.32));
-  grad.addColorStop(0.68, hexToRgba(color, 0.08));
-  grad.addColorStop(1, hexToRgba(color, 0));
+  grad.addColorStop(0.0, hexToRgba(color, 0.68));
+  grad.addColorStop(0.32, hexToRgba(color, 0.26));
+  grad.addColorStop(0.68, hexToRgba(color, 0.06));
+  grad.addColorStop(1.0, hexToRgba(color, 0));
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);

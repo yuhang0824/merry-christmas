@@ -1,8 +1,8 @@
-import { SkyAndMountains } from './sky.js?v=5';
-import { ParticleAurora } from './aurora.js?v=5';
-import { ParticleChristmasTree, TIMELINE } from './tree.js?v=5';
-import { ParticleGreeting } from './text.js?v=5';
-import { BackgroundMusic } from './audio.js?v=5';
+import { SkyAndMountains } from './sky.js?v=6';
+import { ParticleAurora } from './aurora.js?v=6';
+import { ParticleChristmasTree, TIMELINE } from './tree.js?v=6';
+import { ParticleGreeting } from './text.js?v=6';
+import { BackgroundMusic } from './audio.js?v=6';
 
 const canvas = document.getElementById('scene-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
@@ -62,7 +62,8 @@ function smoothstep(edge0, edge1, x) {
 function handleResize() {
   width = window.innerWidth;
   height = window.innerHeight;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Support full 3x retina resolution on modern phones so every particle is razor-sharp!
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
 
   canvas.width = Math.floor(width * dpr);
   canvas.height = Math.floor(height * dpr);

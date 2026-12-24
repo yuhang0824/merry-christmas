@@ -1,5 +1,5 @@
-import { getPinpointSprite, getSoftSprite } from './sprites.js?v=5';
-import { TIMELINE } from './tree.js?v=5';
+import { getPinpointSprite, getSoftSprite } from './sprites.js?v=6';
+import { TIMELINE } from './tree.js?v=6';
 
 const TEXT_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fff8cc'];
 const LAUNCH_PURPLES = ['#e9d5ff', '#d8b4fe', '#fde68a'];
@@ -51,9 +51,9 @@ export class ParticleGreeting {
 
     if (isPortrait) {
       twoLines = true;
-      fontSize = Math.max(36, Math.min(54, Math.floor(w * 0.13)));
-      regionCenterX = w * 0.68;
-      regionCenterY = h * 0.22;
+      fontSize = Math.max(28, Math.min(40, Math.floor(w * 0.095)));
+      regionCenterX = w * 0.72;
+      regionCenterY = h * 0.165;
     } else {
       const rightZoneW = w * 0.36;
       fontSize = Math.max(38, Math.min(78, Math.floor(rightZoneW / 5.9)));
@@ -107,14 +107,18 @@ export class ParticleGreeting {
       }
     }
 
-    const rightMargin = Math.max(20, w * 0.038);
-    const minLeftX = isPortrait ? w * 0.25 : w * 0.62;
+    const rightMargin = Math.max(18, w * 0.04);
+    const minLeftX = isPortrait ? 16 : w * 0.62;
     let shiftX = 0;
     if (maxX > w - rightMargin) {
       shiftX = w - rightMargin - maxX;
     }
     if (minX + shiftX < minLeftX) {
       shiftX = minLeftX - minX;
+    }
+    // Never let text clip past the right edge on narrow phones
+    if (maxX + shiftX > w - rightMargin) {
+      shiftX = w - rightMargin - maxX;
     }
 
     this.centerX = (minX + maxX) * 0.5 + shiftX;
@@ -145,7 +149,7 @@ export class ParticleGreeting {
       const color = TEXT_YELLOWS[Math.floor(Math.random() * TEXT_YELLOWS.length)];
       const launchColor = LAUNCH_PURPLES[Math.floor(Math.random() * LAUNCH_PURPLES.length)];
       const isSparkle = Math.random() < 0.14;
-      const baseSize = isSparkle ? 3.4 + Math.random() * 2.2 : 1.7 + Math.random() * 1.7;
+      const baseSize = isSparkle ? 2.5 + Math.random() * 1.5 : 1.35 + Math.random() * 1.15;
 
       this.particles.push({
         tx,
@@ -164,9 +168,9 @@ export class ParticleGreeting {
         size: baseSize,
         twinkleSpeed: 1.4 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        orbitRadius: 0.22 + Math.random() * 0.45,
-        sprite: getPinpointSprite(color, 20, isSparkle ? 0.36 : 0.28),
-        launchSprite: getPinpointSprite(launchColor, 20, 0.32),
+        orbitRadius: 0.18 + Math.random() * 0.35,
+        sprite: getPinpointSprite(color, 40, isSparkle ? 0.5 : 0.46),
+        launchSprite: getPinpointSprite(launchColor, 40, 0.46),
       });
     }
   }
@@ -214,12 +218,12 @@ export class ParticleGreeting {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Warm golden ambient glow softly fades in behind the calligraphic subtitle as letters settle
+    // Keep backlight super subtle so golden letter particles stay razor-sharp with zero fog
     const glowFade = Math.max(0, Math.min(1, (textElapsed - 0.85) / 1.1));
     if (glowFade > 0) {
-      const glowW = this.textWidth * 1.18;
-      const glowH = Math.min(130, glowW * 0.32);
-      ctx.globalAlpha = 0.13 * glowFade;
+      const glowW = this.textWidth * 1.1;
+      const glowH = Math.min(100, glowW * 0.26);
+      ctx.globalAlpha = 0.06 * glowFade;
       ctx.drawImage(
         this.glowSprite,
         this.centerX - glowW * 0.5,

@@ -1,4 +1,4 @@
-import { getPinpointSprite } from './sprites.js';
+import { getPinpointSprite } from './sprites.js?v=6';
 
 const STAR_COLORS = ['#ffffff', '#f3e8ff', '#e9d5ff', '#dbeafe', '#fef9c3'];
 
@@ -38,12 +38,12 @@ export class SkyAndMountains {
       this.stars.push({
         x: Math.random() * this.width,
         y: yNorm * this.height,
-        size: isBright ? 4.8 + Math.random() * 2.5 : 1.7 + Math.random() * 2.3,
-        baseAlpha: isBright ? 0.68 + Math.random() * 0.25 : 0.2 + Math.random() * 0.45,
+        size: isBright ? 3.5 + Math.random() * 2.0 : 1.3 + Math.random() * 1.7,
+        baseAlpha: isBright ? 0.78 + Math.random() * 0.2 : 0.28 + Math.random() * 0.48,
         twinkleSpeed: 0.7 + Math.random() * 2.0,
         twinklePhase: Math.random() * Math.PI * 2,
         sparkle: isBright,
-        sprite: getPinpointSprite(color, 20, 0.26),
+        sprite: getPinpointSprite(color, 40, 0.46),
       });
     }
   }

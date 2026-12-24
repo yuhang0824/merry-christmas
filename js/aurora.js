@@ -1,4 +1,4 @@
-import { getPinpointSprite, getSoftSprite } from './sprites.js';
+import { getPinpointSprite, getSoftSprite } from './sprites.js?v=6';
 
 const LOWER_GREENS = ['#4dffaa', '#28ff96', '#7cffc0', '#1ae884', '#a8ffd9'];
 const UPPER_GREENS = ['#14d97a', '#0fbf6f', '#10b981', '#22e58e', '#0d9488'];
@@ -87,20 +87,20 @@ export class ParticleAurora {
       let size;
       let palette;
 
-      if (kindRoll < 0.38) {
+      if (kindRoll < 0.42) {
         kind = 0;
         v = Math.pow(Math.random(), 4.6) * 0.2;
-        size = 2.1 + Math.random() * 2.5;
+        size = 1.65 + Math.random() * 1.9;
         palette = LOWER_GREENS;
-      } else if (kindRoll < 0.74) {
+      } else if (kindRoll < 0.78) {
         kind = 1;
         v = Math.pow(Math.random(), 1.45);
-        size = 1.6 + Math.random() * 2.1;
+        size = 1.3 + Math.random() * 1.65;
         palette = v < 0.35 ? LOWER_GREENS : UPPER_GREENS;
       } else {
         kind = 2;
         v = Math.pow(Math.random(), 1.5);
-        size = 15 + Math.random() * 26;
+        size = 14 + Math.random() * 22;
         palette = v < 0.3 ? LOWER_GREENS : UPPER_GREENS;
       }
 
@@ -117,7 +117,7 @@ export class ParticleAurora {
         shimmerSpeed: 0.8 + Math.random() * 1.9,
         shimmerPhase: Math.random() * Math.PI * 2,
         raySeed: Math.random() * Math.PI * 2,
-        sprite: kind === 2 ? getSoftSprite(color, 52) : getPinpointSprite(color, 20, 0.3),
+        sprite: kind === 2 ? getSoftSprite(color, 52) : getPinpointSprite(color, 40, 0.44),
       });
     }
   }
@@ -216,7 +216,7 @@ export class ParticleAurora {
       const verticalFade = Math.pow(1 - p.v, 1.32);
       const edgeFade = Math.min(1, Math.min((nx + 0.12) / 0.16, (1.12 - nx) / 0.16));
 
-      const baseAlpha = p.kind === 0 ? 0.96 : p.kind === 1 ? 0.68 : 0.33;
+      const baseAlpha = p.kind === 0 ? 0.96 : p.kind === 1 ? 0.68 : 0.24;
       const alpha = Math.min(
         0.98,
         baseAlpha *
