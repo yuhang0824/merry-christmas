@@ -1,6 +1,6 @@
 import { SkyAndMountains } from './sky.js';
 import { ParticleAurora } from './aurora.js';
-import { ParticleChristmasTree } from './tree.js';
+import { ParticleChristmasTree, TIMELINE } from './tree.js';
 import { ParticleGreeting } from './text.js';
 
 const canvas = document.getElementById('scene-canvas');
@@ -27,7 +27,13 @@ let height = 0;
 let dpr = 1;
 let isPaused = false;
 let elapsedTime = 0;
+let introTime = 0;
 let lastTimestamp = 0;
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
 function handleResize() {
   width = window.innerWidth;
@@ -41,23 +47,28 @@ function handleResize() {
   sky.resize(width, height);
   aurora.resize(width, height);
   tree.resize(width, height);
-  greeting.resize(width, height);
+  greeting.resize(width, height, (bias) => tree.sampleEmitPoint(bias));
 }
 
 function renderFrame(dt) {
   if (!isPaused) {
     elapsedTime += dt;
+    introTime += dt;
     sky.update(dt);
     aurora.update(dt);
-    tree.update(dt);
-    greeting.update(dt, pointer);
+    greeting.update(dt, introTime, pointer);
   }
 
-  sky.drawSky(ctx, elapsedTime);
-  aurora.draw(ctx, elapsedTime);
-  sky.drawMountains(ctx, elapsedTime);
-  tree.draw(ctx, elapsedTime, pointer);
-  greeting.draw(ctx, elapsedTime);
+  // World awakening: sky intensifies slightly, then mountains & aurora appear after the star's yellow ripple
+  const skyLuminance = 0.55 + 0.45 * smoothstep(TIMELINE.RIPPLE_START, TIMELINE.WORLD_END, introTime);
+  const mountainReveal = smoothstep(TIMELINE.WORLD_START, TIMELINE.WORLD_START + 1.35, introTime);
+  const auroraReveal = smoothstep(TIMELINE.WORLD_START + 0.15, TIMELINE.WORLD_END + 0.4, introTime);
+
+  sky.drawSky(ctx, elapsedTime, skyLuminance);
+  aurora.draw(ctx, elapsedTime, auroraReveal);
+  sky.drawMountains(ctx, elapsedTime, mountainReveal);
+  tree.draw(ctx, elapsedTime, introTime, pointer);
+  greeting.draw(ctx, elapsedTime, introTime);
 }
 
 function loop(timestamp) {
@@ -80,8 +91,8 @@ btnToggle.addEventListener('click', () => {
 });
 
 btnReplay.addEventListener('click', () => {
-  tree.resetIntro();
-  greeting.resetIntro();
+  introTime = 0;
+  greeting.resetPointerOffsets();
   if (isPaused) {
     setPaused(false);
   }
@@ -105,15 +116,23 @@ handleResize();
 
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
-    greeting.resize(width, height);
+    greeting.resize(width, height, (bias) => tree.sampleEmitPoint(bias));
   });
 }
 
+// Optional query param `?t=<seconds>` or reduced-motion lets viewers jump cleanly to any moment
+const params = new URLSearchParams(window.location.search);
+const jumpSec = parseFloat(params.get('t') || '');
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-if (reducedMotion && reducedMotion.matches) {
-  for (let i = 0; i < 90; i++) {
-    renderFrame(0.05);
-  }
+
+if (!Number.isNaN(jumpSec) && jumpSec >= 0) {
+  introTime = jumpSec;
+  elapsedTime = jumpSec;
+  renderFrame(0.016);
+} else if (reducedMotion && reducedMotion.matches) {
+  introTime = TIMELINE.COMPLETE;
+  elapsedTime = TIMELINE.COMPLETE;
+  renderFrame(0.016);
   setPaused(true);
 }
 

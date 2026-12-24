@@ -1,25 +1,51 @@
 import { getPinpointSprite, getSoftSprite } from './sprites.js';
 
-const TREE_PURPLES = [
-  '#7c3aed', // deep royal violet
-  '#8b5cf6', // vivid violet
-  '#a855f7', // luminous purple
-  '#c084fc', // radiant lavender
-  '#d8b4fe', // soft lilac
-  '#e9d5ff', // pale orchid
-  '#f5f3ff', // incandescent lavender-white crown
-];
+// Synchronized opening choreography timeline (seconds)
+export const TIMELINE = {
+  SEEDS_END: 1.1,
+  GATHER_END: 2.5,
+  SPIRAL_END: 5.6,
+  STAR_START: 5.6,
+  STAR_END: 6.25,
+  TREE_START: 5.95,
+  TREE_END: 8.15,
+  TRUNK_START: 7.95,
+  TRUNK_END: 8.55,
+  RIPPLE_START: 8.55,
+  RIPPLE_END: 10.45,
+  WORLD_START: 8.95,
+  WORLD_END: 10.95,
+  TEXT_START: 10.0,
+  TEXT_END: 12.65,
+  COMPLETE: 12.9,
+};
 
-const GARLAND_GOLDS = ['#f6d399', '#fde68a', '#e8b4b8', '#fef3c7'];
-const TRUNK_COPPERS = ['#9a582e', '#b86f3e', '#78401f', '#cc8652'];
+const DEEP_PURPLES = ['#5b21b6', '#6d28d9', '#7c3aed'];
+const MID_PURPLES = ['#7c3aed', '#8b5cf6', '#9333ea', '#a855f7'];
+const LIGHT_PURPLES = ['#c084fc', '#d8b4fe', '#e9d5ff', '#f5f3ff'];
+
+const GARLAND_GOLDS = ['#fde68a', '#f6d399', '#f3e8ff', '#fef08a'];
+const BAUBLE_COLORS = ['#fde68a', '#facc15', '#f3e8ff', '#f0abfc', '#fda4af', '#e9d5ff'];
+const ICICLE_COLORS = ['#e9d5ff', '#f5f3ff', '#fef08a'];
+const TRUNK_RIDGES = ['#b87344', '#c98856', '#9a582e', '#a86438'];
+const TRUNK_GROOVES = ['#4a2814', '#5e3319', '#3b1f10', '#6d3c1e'];
 const STAR_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fffbeb'];
+const SWIRL_COLORS = ['#c084fc', '#e9d5ff', '#a855f7', '#fde047', '#f5f3ff'];
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
 /**
- * Lush organic 3D purple stardust Christmas pine tree:
- * - Sweeping layered evergreen boughs with feathery needle clusters and glowing lavender ridges
- * - Fine golden-rose spiral garlands, pearl fairy bulbs, and delicate particle baubles
- * - Warm copper particle trunk at the base
- * - Crisp golden-yellow faceted 5-pointed particle star crowning the apex
+ * Multi-tiered realistic 3D purple particle Christmas tree with:
+ * - Choreographed intro: seed particles -> gather -> 2.5-turn ascending spiral to center apex
+ *   -> top-down generation (Star -> 8 layered pine tiers -> realistic root-flared bark trunk)
+ *   -> expanding golden-yellow ripple from the top star
+ * - Clearly visible layered spruce tiers with top-ridge lavender frost & shaded violet undersides
+ * - Abundant ornaments: 3D baubles with hooks, crystal icicles, mini gift boxes, hanging stars,
+ *   scalloped draped garlands, and twinkling fairy bulbs
+ * - Realistic furrowed copper-brown trunk with flared roots
  */
 export class ParticleChristmasTree {
   constructor() {
@@ -30,18 +56,21 @@ export class ParticleChristmasTree {
     this.treeHeight = 0;
     this.baseRadius = 0;
     this.trunkHeight = 0;
+    this.starY = 0;
 
+    this.introParticles = [];
+    this.rippleSparks = [];
     this.boughParticles = [];
     this.garlandParticles = [];
     this.bulbParticles = [];
     this.ornamentParticles = [];
     this.trunkParticles = [];
     this.starParticles = [];
-    this.introProgress = 0;
 
     this.treeAuraSprite = getSoftSprite('#9333ea', 128);
     this.crownAuraSprite = getSoftSprite('#e9d5ff', 96);
     this.starGlowSprite = getSoftSprite('#fde047', 128);
+    this.vortexGlowSprite = getSoftSprite('#c084fc', 128);
   }
 
   resize(width, height) {
@@ -50,168 +79,311 @@ export class ParticleChristmasTree {
 
     const isPortrait = height > width && width < 768;
     this.centerX = width * 0.5;
-    this.trunkHeight = isPortrait ? height * 0.045 : height * 0.056;
-    this.baseY = isPortrait ? height * 0.89 : height * 0.885;
     this.treeHeight = isPortrait
-      ? Math.min(height * 0.58, width * 1.25)
-      : Math.min(height * 0.72, width * 0.56);
-    this.baseRadius = this.treeHeight * 0.36;
+      ? Math.min(height * 0.56, width * 1.24)
+      : Math.min(height * 0.71, width * 0.54);
+    this.trunkHeight = Math.max(36, this.treeHeight * 0.11);
+    this.baseY = isPortrait ? height * 0.86 : height * 0.855;
+    this.baseRadius = this.treeHeight * 0.37;
+    this.starY = this.baseY - this.treeHeight - Math.max(16, this.treeHeight * 0.036);
 
-    this._buildBoughs();
-    this._buildGarland();
-    this._buildBulbsAndOrnaments();
-    this._buildTrunk();
+    this._buildIntroSwirl();
+    this._buildRippleSparks();
+    this._buildLayeredBoughs();
+    this._buildDrapedGarlands();
+    this._buildRichOrnaments();
+    this._buildRealisticTrunk();
     this._buildTopStar();
   }
 
-  resetIntro() {
-    this.introProgress = 0;
+  /**
+   * Returns a launch point on the right-facing & upper boughs of the tree so the
+   * right-side "Merry Christmas" particle greeting radiates directly from the tree.
+   */
+  sampleEmitPoint(indexBias = Math.random()) {
+    // Concentrate launches from upper-mid to lower-right boughs facing the subtitle
+    const yNorm = 0.18 + Math.pow(indexBias, 0.9) * 0.74;
+    const maxR = Math.pow(1 - yNorm * 0.9, 0.88) * this.baseRadius;
+    const xOffset = (0.15 + Math.random() * 0.85) * maxR;
+    return {
+      x: this.centerX + xOffset,
+      y: this.baseY - yNorm * this.treeHeight + (Math.random() - 0.5) * 18,
+    };
   }
 
-  _buildBoughs() {
+  _buildIntroSwirl() {
+    this.introParticles = [];
+    const total = 280;
+    const gatherY = this.baseY - this.treeHeight * 0.06;
+
+    for (let i = 0; i < total; i++) {
+      const isSeed = i < 9; // First 9 particles appear immediately on page entry
+      const spawnAngle = Math.random() * Math.PI * 2;
+      const spawnDist = isSeed
+        ? 24 + Math.random() * 95
+        : 120 + Math.random() * Math.max(this.width, this.height) * 0.42;
+
+      const color = isSeed
+        ? (i % 3 === 0 ? '#fde047' : '#e9d5ff')
+        : SWIRL_COLORS[Math.floor(Math.random() * SWIRL_COLORS.length)];
+
+      // Trail position along the ascending comet ribbon (0 = leading bright head, 1 = stardust tail)
+      const trailFrac = i / total;
+
+      this.introParticles.push({
+        isSeed,
+        spawnX: this.centerX + Math.cos(spawnAngle) * spawnDist,
+        spawnY: gatherY + Math.sin(spawnAngle) * spawnDist * 0.65 - (isSeed ? 45 : 80),
+        gatherAngle: Math.random() * Math.PI * 2,
+        gatherRadius: 4 + Math.pow(Math.random(), 1.5) * 34,
+        gatherDelay: isSeed ? i * 0.07 : 0.05 + Math.random() * 0.65,
+        trailLag: trailFrac * 0.24, // creates a sweeping glowing ribbon tail during the 2.5 turns
+        ribbonSpreadR: (Math.random() - 0.5) * 26 * (0.4 + trailFrac),
+        ribbonSpreadY: (Math.random() - 0.5) * 24 * (0.4 + trailFrac),
+        size: isSeed ? 4.4 + Math.random() * 2.4 : 2.3 + Math.random() * 3.0,
+        twinklePhase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 24, isSeed ? 0.36 : 0.3),
+      });
+    }
+  }
+
+  _buildRippleSparks() {
+    this.rippleSparks = [];
+    const count = 110;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+      const color = STAR_YELLOWS[Math.floor(Math.random() * STAR_YELLOWS.length)];
+      this.rippleSparks.push({
+        angle,
+        speedMul: 0.92 + Math.random() * 0.16,
+        radialJitter: (Math.random() - 0.5) * 14,
+        size: 2.2 + Math.random() * 2.8,
+        phase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 20, 0.38),
+      });
+    }
+  }
+
+  _buildLayeredBoughs() {
     this.boughParticles = [];
     const scale = Math.max(0.8, Math.min(1.15, this.treeHeight / 580));
 
-    // 1. Lush organic pine whorls: sweeping bough arcs + feathery needle sprays
-    const whorls = 22;
-    for (let w = 0; w < whorls; w++) {
-      // Start slightly above 0 (0.065) so drooping bottom boughs curve naturally with NO flat bottom edge
-      const hNorm = 0.065 + (w / (whorls - 1)) * 0.925;
-      const maxTierR = Math.pow(1 - (hNorm - 0.05) * 0.96, 0.9) * this.baseRadius;
-      const branchesInWhorl = Math.max(5, Math.round((1 - hNorm * 0.58) * 14));
-      const whorlAngleOffset = w * 1.41;
+    // 8 sculpted, organically overlapping evergreen spruce tiers (clearly layered like a real pine tree, with no empty air gaps)
+    const tierCount = 8;
+    for (let tier = 0; tier < tierCount; tier++) {
+      const tierFrac = tier / (tierCount - 1); // 0 = widest bottom skirt, 1 = top spire tier
+      // Overlapping botanical tier heights: upper tier skirt overhangs the narrow waist of the tier below
+      const tierTopY = 0.165 + tierFrac * 0.765;
+      const tierDrop = 0.145 * (1 - tierFrac * 0.36);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.85, 0.92) * this.baseRadius;
+      const limbCount = Math.max(7, Math.round(14 - tierFrac * 6.5));
+      const tierAngleOffset = tier * 1.18;
 
-      for (let b = 0; b < branchesInWhorl; b++) {
-        const baseAngle =
-          whorlAngleOffset + (b / branchesInWhorl) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
-        const branchLen = maxTierR * (0.78 + Math.random() * 0.28);
-        const droop = (0.04 + (1 - hNorm) * 0.055) * (0.75 + Math.random() * 0.45);
-        const curlDir = (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.28);
+      for (let limb = 0; limb < limbCount; limb++) {
+        const limbAngle =
+          tierAngleOffset + (limb / limbCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+        const limbLen = tierOuterR * (0.85 + Math.random() * 0.2);
+        const limbCurvature = (Math.random() < 0.5 ? -1 : 1) * (0.09 + Math.random() * 0.15);
 
-        const ptsPerBranch = Math.max(14, Math.floor((20 + (1 - hNorm) * 20) * scale));
-        for (let k = 0; k < ptsPerBranch; k++) {
-          // Bias particles outward (pow 0.62) so the full breadth of each bough is lush & luminous!
-          const u = k / (ptsPerBranch - 1);
-          const t = Math.pow(u, 0.62);
-          const r = branchLen * t;
-          const angle = baseAngle + curlDir * t * t + (Math.random() - 0.5) * (0.1 + 0.16 * t);
+        // Main pine bough arm + lateral feathery needle sub-twigs
+        const segments = Math.max(13, Math.floor((22 - tierFrac * 8) * scale));
+        for (let seg = 0; seg < segments; seg++) {
+          const u = seg / (segments - 1);
+          const t = Math.pow(u, 0.64);
+          const baseR = limbLen * t;
+          // Graceful sweeping spruce bough: slopes down steeply enough to overlap the next tier's waist
+          const boughY =
+            tierTopY - tierDrop * Math.pow(t, 1.18) + 0.018 * Math.pow(t, 3.0);
+          const angle = limbAngle + limbCurvature * t * t;
 
-          // Organic drooping pine silhouette with gentle feathery flare near outer tips
-          const branchDroop = -droop * Math.sin(t * Math.PI * 0.88) + 0.014 * t * t * t;
-          const featherY = (Math.random() - 0.5) * (0.024 * (1 - hNorm * 0.42) + 0.008);
-          const yNorm = Math.min(1.01, hNorm + branchDroop + featherY);
+          // 3 needles per segment: frosted upper bough rim + rich feathery purple foliage + shaded under-layer
+          const needleCount = t > 0.2 ? 3 : 2;
+          for (let n = 0; n < needleCount; n++) {
+            const isTopRim = n === 0;
+            const sideSign = n === 1 ? -1 : n === 2 ? 1 : 0;
+            const lateralSpread =
+              sideSign * (0.09 + 0.16 * Math.sin(t * Math.PI)) * (0.6 + Math.random() * 0.7);
+            const radialFan = (Math.random() - 0.4) * (10 + 16 * t);
 
-          // Glowing pearly-lavender upper ridges + rich amethyst-purple throughout the foliage
-          const isRidgeHighlight = featherY > 0.004 && t > 0.28 && Math.random() < 0.45;
-          const crownBoost = Math.pow(hNorm, 1.35) * 0.42 + (isRidgeHighlight ? 0.34 : 0);
-          const colorPos = Math.min(0.999, Math.max(0, Math.random() * 0.65 + crownBoost));
-          const color = TREE_PURPLES[Math.floor(colorPos * TREE_PURPLES.length)];
+            let yOffset;
+            let palette;
+            let alpha;
+            let size;
 
-          const isLuminous = isRidgeHighlight || hNorm > 0.72 || Math.random() < 0.24;
-          this.boughParticles.push({
-            yNorm,
-            r: Math.max(0, r + (Math.random() - 0.5) * 7),
-            angle,
-            size: isLuminous ? 3.0 + Math.random() * 2.8 : 2.0 + Math.random() * 2.1,
-            alpha:
-              (isLuminous ? 0.64 + Math.random() * 0.32 : 0.42 + Math.random() * 0.42) *
-              (0.84 + 0.22 * hNorm),
-            twinkleSpeed: 1.1 + Math.random() * 2.6,
-            twinklePhase: Math.random() * Math.PI * 2,
-            introDelay: Math.max(0, yNorm) * 0.45 + Math.random() * 0.14,
-            sprite: getPinpointSprite(color, 20, isLuminous ? 0.34 : 0.26),
-          });
+            if (isTopRim) {
+              // Bright frosted lavender/lilac top edge makes every tier skirt stand out cleanly!
+              yOffset = 0.008 + Math.random() * 0.014;
+              palette = t > 0.3 || tierFrac > 0.6 ? LIGHT_PURPLES : MID_PURPLES;
+              alpha = 0.74 + Math.random() * 0.24;
+              size = 2.6 + Math.random() * 2.4;
+            } else {
+              const isUnderShadow = Math.random() < 0.44;
+              yOffset = isUnderShadow
+                ? -(0.008 + Math.random() * 0.022)
+                : (Math.random() - 0.5) * 0.018;
+              palette = isUnderShadow ? DEEP_PURPLES : MID_PURPLES;
+              alpha = isUnderShadow ? 0.36 + Math.random() * 0.28 : 0.52 + Math.random() * 0.36;
+              size = isUnderShadow ? 1.9 + Math.random() * 1.8 : 2.2 + Math.random() * 2.1;
+            }
+
+            const yNorm = Math.min(1.0, boughY + yOffset);
+            const color = palette[Math.floor(Math.random() * palette.length)];
+
+            this.boughParticles.push({
+              yNorm,
+              tierIndex: tier,
+              r: Math.max(0, baseR + radialFan),
+              angle: angle + lateralSpread,
+              size,
+              alpha,
+              twinkleSpeed: 1.1 + Math.random() * 2.5,
+              twinklePhase: Math.random() * Math.PI * 2,
+              sprite: getPinpointSprite(color, 20, isTopRim ? 0.34 : 0.26),
+            });
+          }
         }
+      }
+
+      // Luminous frosted rim tracing the scalloped lower skirt of each tier so layers remain unmistakably readable
+      const skirtRimCount = Math.floor((76 - tierFrac * 34) * scale);
+      for (let s = 0; s < skirtRimCount; s++) {
+        const a = (s / skirtRimCount) * Math.PI * 2;
+        const scallop = 0.87 + 0.15 * Math.cos(a * limbCount - tierAngleOffset * limbCount);
+        const r = tierOuterR * scallop * (0.93 + Math.random() * 0.09);
+        const yNorm = tierTopY - tierDrop * 0.84 + (Math.random() - 0.5) * 0.016;
+        const color = LIGHT_PURPLES[Math.floor(Math.random() * LIGHT_PURPLES.length)];
+
+        this.boughParticles.push({
+          yNorm,
+          tierIndex: tier,
+          r,
+          angle: a,
+          size: 2.5 + Math.random() * 2.2,
+          alpha: 0.72 + Math.random() * 0.26,
+          twinkleSpeed: 1.5 + Math.random() * 2.6,
+          twinklePhase: Math.random() * Math.PI * 2,
+          sprite: getPinpointSprite(color, 20, 0.35),
+        });
       }
     }
 
-    // 2. Sweeping luminous lavender-purple draped foliage ribbons (gives the feathery crystalline texture)
-    const ribbonCount = Math.floor(950 * scale);
-    for (let i = 0; i < ribbonCount; i++) {
-      const yNorm = 0.04 + Math.pow(Math.random(), 0.85) * 0.95;
-      const maxR = Math.pow(1 - yNorm * 0.94, 0.9) * this.baseRadius;
-      // Concentrate across outer 45%-100% shell for rich sculpted fullness
-      const r = maxR * (0.42 + 0.58 * Math.pow(Math.random(), 0.55));
-      const angle = yNorm * 28 + Math.random() * Math.PI * 2;
-      const colorIdx = Math.min(
-        TREE_PURPLES.length - 1,
-        Math.floor((0.28 + yNorm * 0.5 + Math.random() * 0.3) * TREE_PURPLES.length)
-      );
-      const color = TREE_PURPLES[colorIdx];
+    // Continuous deep-violet inner foliage core binding all 8 tiers organically (no hollow gaps!)
+    const innerCoreCount = Math.floor(640 * scale);
+    for (let i = 0; i < innerCoreCount; i++) {
+      const yNorm = 0.06 + Math.pow(Math.random(), 0.88) * 0.88;
+      const coreMaxR = Math.pow(1 - yNorm * 0.9, 0.92) * this.baseRadius * 0.56;
+      const r = coreMaxR * Math.pow(Math.random(), 0.75);
+      const angle = Math.random() * Math.PI * 2;
+      const pal = Math.random() < 0.6 ? DEEP_PURPLES : MID_PURPLES;
+      const color = pal[Math.floor(Math.random() * pal.length)];
 
       this.boughParticles.push({
         yNorm,
+        tierIndex: 0,
         r,
         angle,
-        size: 2.3 + Math.random() * 2.6,
-        alpha: 0.48 + Math.random() * 0.44,
-        twinkleSpeed: 1.4 + Math.random() * 2.8,
+        size: 2.0 + Math.random() * 2.0,
+        alpha: 0.32 + Math.random() * 0.3,
+        twinkleSpeed: 1.2 + Math.random() * 2.4,
         twinklePhase: Math.random() * Math.PI * 2,
-        introDelay: yNorm * 0.45 + Math.random() * 0.16,
-        sprite: getPinpointSprite(color, 20, 0.3),
+        sprite: getPinpointSprite(color, 20, 0.24),
       });
     }
-  }
 
-  _buildGarland() {
-    const count = 380;
-    this.garlandParticles = [];
-    const turns = 5.4;
-
-    for (let i = 0; i < count; i++) {
-      const t = 0.04 + (i / count) * 0.93;
-      const arm = i % 2;
-      const color = GARLAND_GOLDS[Math.floor(Math.random() * GARLAND_GOLDS.length)];
-      this.garlandParticles.push({
-        t,
-        armOffset: arm * Math.PI,
-        turns,
-        jitterR: (Math.random() - 0.5) * 6,
-        jitterY: (Math.random() - 0.5) * 5,
-        speed: 0.018 + Math.random() * 0.008,
-        size: 2.4 + Math.random() * 2.2,
-        twinklePhase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 20, 0.34),
-      });
-    }
-  }
-
-  _buildBulbsAndOrnaments() {
-    this.bulbParticles = [];
-    this.ornamentParticles = [];
-
-    // 1. Bright pearl-white & warm-gold fairy lights with star glints across the boughs
-    const bulbCount = 54;
-    for (let i = 0; i < bulbCount; i++) {
-      const yNorm = 0.08 + Math.random() * 0.85;
-      const maxR = Math.pow(1 - yNorm * 0.94, 0.9) * this.baseRadius;
-      const r = maxR * (0.62 + Math.random() * 0.4);
+    // Top luminous spire crown (yNorm 0.90 -> 1.0) tapering cleanly right into the yellow star
+    const crownCount = Math.floor(240 * scale);
+    for (let i = 0; i < crownCount; i++) {
+      const f = Math.random(); // 0 = base of spire, 1 = tip
+      const yNorm = 0.89 + f * 0.11;
+      const r = (1 - f) * this.baseRadius * 0.14 * Math.pow(Math.random(), 0.5);
       const angle = Math.random() * Math.PI * 2;
-      const color = Math.random() < 0.72 ? '#f5f3ff' : '#fde68a';
+      const color = LIGHT_PURPLES[Math.floor(Math.random() * LIGHT_PURPLES.length)];
 
-      this.bulbParticles.push({
+      this.boughParticles.push({
         yNorm,
+        tierIndex: tierCount,
         r,
         angle,
-        size: 6.2 + Math.random() * 3.8,
-        twinkleSpeed: 1.5 + Math.random() * 2.4,
+        size: 2.3 + Math.random() * 2.4,
+        alpha: 0.72 + Math.random() * 0.28,
+        twinkleSpeed: 1.8 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        introDelay: 0.25 + yNorm * 0.35,
-        sprite: getPinpointSprite(color, 24, 0.36),
+        sprite: getPinpointSprite(color, 20, 0.36),
       });
     }
+  }
 
-    // 2. Delicate lacy particle baubles hanging around the outer boughs
-    const baubleCount = 16;
+  _buildDrapedGarlands() {
+    this.garlandParticles = [];
+    // Graceful scalloped catenary garlands draping from bough tip to bough tip on tiers 0..6
+    const tierCount = 7;
+    for (let tier = 0; tier < tierCount; tier++) {
+      const tierFrac = tier / 7;
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius * 0.98;
+      const swagCount = Math.max(5, Math.round(9 - tierFrac * 4));
+      const dotsPerTier = Math.max(46, Math.round(96 - tierFrac * 44));
+
+      for (let i = 0; i < dotsPerTier; i++) {
+        const u = i / dotsPerTier;
+        const angle = u * Math.PI * 2 + tier * 0.7;
+        // Catenary U-shaped dip between consecutive bough attachment points
+        const swagPhase = (u * swagCount) % 1;
+        const catenaryDip = Math.sin(swagPhase * Math.PI) * (0.032 - tierFrac * 0.012);
+        const yNorm = tierTopY - tierDrop * 0.58 - catenaryDip;
+        const color = GARLAND_GOLDS[Math.floor(Math.random() * GARLAND_GOLDS.length)];
+
+        this.garlandParticles.push({
+          yNorm,
+          r: tierOuterR + (Math.random() - 0.5) * 4,
+          angle,
+          size: 2.1 + Math.random() * 1.9,
+          twinklePhase: Math.random() * Math.PI * 2,
+          sprite: getPinpointSprite(color, 18, 0.34),
+        });
+      }
+    }
+  }
+
+  _buildRichOrnaments() {
+    this.ornamentParticles = [];
+    this.bulbParticles = [];
+
+    const tierCount = 8;
+
+    // 1. 28 Shaded Hanging Bauble Spheres (with tiny hook, spherical highlight & festive colors)
+    const baubleCount = 28;
     for (let b = 0; b < baubleCount; b++) {
-      const yNorm = 0.09 + (b / baubleCount) * 0.68 + (Math.random() - 0.5) * 0.03;
-      const maxR = Math.pow(1 - yNorm * 0.93, 0.9) * this.baseRadius;
-      const r = maxR * (0.78 + Math.random() * 0.24);
-      const angle = b * 2.39996 + Math.random() * 0.35;
-      const baubleRadius = 6.5 + Math.random() * 3.5;
-      const color = Math.random() < 0.7 ? '#e9d5ff' : '#d8b4fe';
-      const sprite = getPinpointSprite(color, 18, 0.36);
+      const tier = Math.floor((b / baubleCount) * 7); // tiers 0..6
+      const tierFrac = tier / (tierCount - 1);
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius;
 
+      const yNorm = tierTopY - tierDrop * (0.62 + Math.random() * 0.24);
+      const r = tierOuterR * (0.76 + Math.random() * 0.24);
+      const angle = b * 2.39996 + tier * 0.9;
+      const radius = 6.8 + Math.random() * 3.8 * (1 - tierFrac * 0.3);
+      const color = BAUBLE_COLORS[b % BAUBLE_COLORS.length];
+      const sprite = getPinpointSprite(color, 18, 0.4);
+      const glintSprite = getPinpointSprite('#ffffff', 16, 0.45);
+
+      // Tiny hanging thread + cap at top of bauble
+      for (let h = 1; h <= 3; h++) {
+        this.ornamentParticles.push({
+          yNorm,
+          r,
+          angle,
+          dx: 0,
+          dy: -radius - h * 2.1,
+          size: 1.6,
+          phase: b,
+          sprite: getPinpointSprite('#fde68a', 14, 0.38),
+        });
+      }
+
+      // Crisp sphere outline
       const ringPts = 16;
       for (let k = 0; k < ringPts; k++) {
         const a = (k / ringPts) * Math.PI * 2;
@@ -219,58 +391,241 @@ export class ParticleChristmasTree {
           yNorm,
           r,
           angle,
-          dx: Math.cos(a) * baubleRadius,
-          dy: Math.sin(a) * baubleRadius,
-          size: 2.2 + Math.random() * 1.1,
-          phase: Math.random() * Math.PI * 2,
-          introDelay: 0.32 + yNorm * 0.3,
+          dx: Math.cos(a) * radius,
+          dy: Math.sin(a) * radius,
+          size: 2.5 + Math.random() * 0.9,
+          phase: b + k * 0.2,
           sprite,
         });
       }
-      for (let k = 0; k < 7; k++) {
+
+      // Shaded interior sheen dots + bright upper-left specular highlight
+      for (let k = 0; k < 8; k++) {
         const a = Math.random() * Math.PI * 2;
-        const d = Math.random() * baubleRadius * 0.65;
+        const d = Math.random() * radius * 0.64;
         this.ornamentParticles.push({
           yNorm,
           r,
           angle,
           dx: Math.cos(a) * d,
           dy: Math.sin(a) * d,
-          size: 2.0 + Math.random() * 1.2,
-          phase: Math.random() * Math.PI * 2,
-          introDelay: 0.32 + yNorm * 0.3,
+          size: 2.2 + Math.random() * 1.1,
+          phase: b + k,
+          sprite,
+        });
+      }
+      this.ornamentParticles.push({
+        yNorm,
+        r,
+        angle,
+        dx: -radius * 0.34,
+        dy: -radius * 0.34,
+        size: 4.2,
+        phase: b * 1.3,
+        sprite: glintSprite,
+      });
+    }
+
+    // 2. 14 Slender Crystal Icicle / Teardrop Pendants hanging off outer bough tips
+    const icicleCount = 14;
+    for (let c = 0; c < icicleCount; c++) {
+      const tier = c % 6;
+      const tierFrac = tier / (tierCount - 1);
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius;
+
+      const yNorm = tierTopY - tierDrop * 0.92;
+      const r = tierOuterR * (0.9 + Math.random() * 0.12);
+      const angle = c * 2.75 + 0.55;
+      const len = 13 + Math.random() * 7;
+      const color = ICICLE_COLORS[c % ICICLE_COLORS.length];
+      const sprite = getPinpointSprite(color, 18, 0.36);
+
+      for (let k = 0; k < 8; k++) {
+        const f = k / 7;
+        const spread = Math.sin(f * Math.PI) * 2.4;
+        this.ornamentParticles.push({
+          yNorm,
+          r,
+          angle,
+          dx: (k % 2 === 0 ? -1 : 1) * spread * 0.5,
+          dy: f * len,
+          size: 2.4 - f * 0.9,
+          phase: c + f * 2,
           sprite,
         });
       }
     }
+
+    // 3. 8 Miniature Gift Box Ornaments (crisp box outline + ribbon cross + bow!)
+    const giftCount = 8;
+    for (let g = 0; g < giftCount; g++) {
+      const tier = Math.floor((g / giftCount) * 5);
+      const tierFrac = tier / (tierCount - 1);
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius;
+
+      const yNorm = tierTopY - tierDrop * 0.55;
+      const r = tierOuterR * (0.68 + Math.random() * 0.25);
+      const angle = g * 2.15 + 1.1;
+      const half = 6.4;
+      const boxSprite = getPinpointSprite('#e9d5ff', 16, 0.38);
+      const ribbonSprite = getPinpointSprite('#fde047', 16, 0.42);
+
+      // Perimeter square
+      for (let s = 0; s < 4; s++) {
+        const f = (s / 3) * 2 - 1;
+        this.ornamentParticles.push(
+          { yNorm, r, angle, dx: f * half, dy: -half, size: 2.1, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: f * half, dy: half, size: 2.1, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: -half, dy: f * half, size: 2.1, phase: g, sprite: boxSprite },
+          { yNorm, r, angle, dx: half, dy: f * half, size: 2.1, phase: g, sprite: boxSprite }
+        );
+      }
+      // Golden ribbon cross & bow loops on top
+      for (let s = -1; s <= 1; s++) {
+        this.ornamentParticles.push(
+          { yNorm, r, angle, dx: 0, dy: s * half * 0.65, size: 2.2, phase: g, sprite: ribbonSprite },
+          { yNorm, r, angle, dx: s * half * 0.65, dy: 0, size: 2.2, phase: g, sprite: ribbonSprite }
+        );
+      }
+      this.ornamentParticles.push(
+        { yNorm, r, angle, dx: -3.0, dy: -half - 2.6, size: 2.6, phase: g, sprite: ribbonSprite },
+        { yNorm, r, angle, dx: 3.0, dy: -half - 2.6, size: 2.6, phase: g, sprite: ribbonSprite }
+      );
+    }
+
+    // 4. 12 Miniature Hanging 4-Point Sparkle Stars along outer boughs
+    for (let st = 0; st < 12; st++) {
+      const tier = st % 7;
+      const tierFrac = tier / (tierCount - 1);
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius;
+
+      const yNorm = tierTopY - tierDrop * 0.82;
+      const r = tierOuterR * (0.85 + Math.random() * 0.15);
+      const angle = st * 2.58 + 0.3;
+      const arm = 5.5;
+      const starSprite = getPinpointSprite('#fef08a', 16, 0.4);
+
+      const offsets = [
+        [0, 0],
+        [0, -arm],
+        [0, -arm * 0.5],
+        [0, arm],
+        [0, arm * 0.5],
+        [-arm, 0],
+        [-arm * 0.5, 0],
+        [arm, 0],
+        [arm * 0.5, 0],
+      ];
+      for (let k = 0; k < offsets.length; k++) {
+        this.ornamentParticles.push({
+          yNorm,
+          r,
+          angle,
+          dx: offsets[k][0],
+          dy: offsets[k][1],
+          size: k === 0 ? 3.0 : 1.7,
+          phase: st + k * 0.3,
+          sprite: starSprite,
+        });
+      }
+    }
+
+    // 5. 68 Twinkling Fairy Bulbs nestled across every tier
+    const bulbCount = 68;
+    for (let i = 0; i < bulbCount; i++) {
+      const tier = i % tierCount;
+      const tierFrac = tier / (tierCount - 1);
+      const tierTopY = 0.145 + tierFrac * 0.785;
+      const tierDrop = 0.085 * (1 - tierFrac * 0.42);
+      const tierOuterR = Math.pow(1 - tierFrac * 0.86, 0.94) * this.baseRadius;
+
+      const yNorm = tierTopY - tierDrop * (0.2 + Math.random() * 0.75);
+      const r = tierOuterR * (0.48 + Math.random() * 0.52);
+      const angle = Math.random() * Math.PI * 2;
+      const color = i % 3 === 0 ? '#fde68a' : '#f5f3ff';
+
+      this.bulbParticles.push({
+        yNorm,
+        r,
+        angle,
+        size: 5.5 + Math.random() * 3.4,
+        twinkleSpeed: 1.5 + Math.random() * 2.6,
+        twinklePhase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 24, 0.36),
+      });
+    }
   }
 
-  _buildTrunk() {
+  _buildRealisticTrunk() {
     this.trunkParticles = [];
-    const trunkR = Math.max(8, this.baseRadius * 0.068);
-    const count = 155;
+    const baseTrunkR = Math.max(10, this.baseRadius * 0.078);
+    const furrowCount = 14;
+    const count = 420;
 
     for (let i = 0; i < count; i++) {
+      // hFrac = 1 at top (tucked inside lower boughs), 0 at flared ground roots
       const hFrac = Math.random();
-      const r = trunkR * (0.4 + 0.6 * Math.sqrt(Math.random())) * (1.14 - hFrac * 0.22);
       const angle = Math.random() * Math.PI * 2;
-      const color = TRUNK_COPPERS[Math.floor(Math.random() * TRUNK_COPPERS.length)];
+
+      // Realistic flared root buttresses at bottom + natural upward taper
+      const rootButtress = 1 + 0.65 * Math.pow(1 - hFrac, 2.5) * (0.68 + 0.32 * Math.cos(angle * 4 + 0.4));
+      const taper = 1.0 - hFrac * 0.26;
+      const barkWave = Math.sin(angle * furrowCount + hFrac * 3.2);
+      const isRidge = barkWave > -0.1;
+
+      // Slightly uneven surface radial depth for authentic rough pine bark
+      const surfaceR = baseTrunkR * taper * rootButtress * (isRidge ? 0.95 + Math.random() * 0.12 : 0.78 + Math.random() * 0.12);
+      const r = Math.random() < 0.78 ? surfaceR : surfaceR * (0.35 + Math.random() * 0.55);
+
+      // Subtle purple canopy bounce light on upper trunk, warm cedar bark ridges, deep umber grooves
+      let color;
+      if (hFrac > 0.78 && Math.random() < 0.28) {
+        color = '#7c537e';
+      } else {
+        const pal = isRidge ? TRUNK_RIDGES : TRUNK_GROOVES;
+        color = pal[Math.floor(Math.random() * pal.length)];
+      }
 
       this.trunkParticles.push({
         hFrac,
         r,
         angle,
-        size: 2.0 + Math.random() * 1.9,
-        alpha: 0.5 + Math.random() * 0.42,
+        size: isRidge ? 2.1 + Math.random() * 1.8 : 1.7 + Math.random() * 1.4,
+        alpha: isRidge ? 0.58 + Math.random() * 0.36 : 0.38 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 18, 0.26),
+        sprite: getPinpointSprite(color, 18, 0.25),
       });
+    }
+
+    // 4 subtle root tendrils anchoring gently into the dark earth beneath the trunk
+    for (let root = 0; root < 4; root++) {
+      const rootAngle = (root / 4) * Math.PI * 2 + 0.4;
+      for (let k = 0; k < 14; k++) {
+        const t = k / 13;
+        const r = baseTrunkR * (1.25 + t * 1.2);
+        const color = TRUNK_GROOVES[Math.floor(Math.random() * TRUNK_GROOVES.length)];
+        this.trunkParticles.push({
+          hFrac: Math.max(0, 0.08 * (1 - t)),
+          r,
+          angle: rootAngle + (Math.random() - 0.5) * 0.28,
+          size: 1.7 + Math.random() * 1.2,
+          alpha: (0.48 - t * 0.32),
+          phase: root + k,
+          sprite: getPinpointSprite(color, 16, 0.22),
+        });
+      }
     }
   }
 
   _buildTopStar() {
     this.starParticles = [];
-    const outerR = Math.max(20, Math.min(35, this.treeHeight * 0.057));
+    const outerR = Math.max(20, Math.min(35, this.treeHeight * 0.058));
     const innerR = outerR * 0.4;
     const points = 5;
 
@@ -281,6 +636,7 @@ export class ParticleChristmasTree {
       verts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
     }
 
+    // Crisp outer golden-yellow contour
     for (let i = 0; i < verts.length; i++) {
       const a = verts[i];
       const b = verts[(i + 1) % verts.length];
@@ -296,12 +652,13 @@ export class ParticleChristmasTree {
           size: 2.8 + Math.random() * 2.2,
           twinkleSpeed: 2.0 + Math.random() * 2.8,
           twinklePhase: Math.random() * Math.PI * 2,
-          orbitAmp: 0.25 + Math.random() * 0.45,
+          orbitAmp: 0.25 + Math.random() * 0.42,
           sprite: getPinpointSprite(color, 20, 0.38),
         });
       }
     }
 
+    // Inner faceted ridges
     for (let i = 0; i < verts.length; i++) {
       const v = verts[i];
       const steps = i % 2 === 0 ? 10 : 5;
@@ -314,13 +671,14 @@ export class ParticleChristmasTree {
           size: 2.1 + Math.random() * 1.8,
           twinkleSpeed: 1.8 + Math.random() * 2.5,
           twinklePhase: Math.random() * Math.PI * 2,
-          orbitAmp: 0.35 + Math.random() * 0.5,
+          orbitAmp: 0.32 + Math.random() * 0.5,
           sprite: getPinpointSprite(color, 20, 0.34),
         });
       }
     }
 
-    for (let i = 0; i < 45; i++) {
+    // Warm golden inner core dust
+    for (let i = 0; i < 48; i++) {
       const a = Math.random() * Math.PI * 2;
       const dist = Math.pow(Math.random(), 1.35) * outerR * 0.55;
       const color = STAR_YELLOWS[Math.floor(Math.random() * STAR_YELLOWS.length)];
@@ -330,185 +688,388 @@ export class ParticleChristmasTree {
         size: 2.3 + Math.random() * 2.8,
         twinkleSpeed: 2.2 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
-        orbitAmp: 0.45 + Math.random() * 0.8,
+        orbitAmp: 0.4 + Math.random() * 0.75,
         sprite: getPinpointSprite(color, 20, 0.36),
       });
     }
   }
 
-  update(dt) {
-    this.introProgress = Math.min(1, this.introProgress + dt * 0.92);
+  /**
+   * Renders Phases 1–3 of the opening animation:
+   * - 0.0s..1.1s: a few quiet seed particles appear
+   * - 1.1s..2.5s: many particles awaken & gather together at the lower center
+   * - 2.5s..5.6s: spiral upward 2 full turns; on turn 2.5 sweep cleanly into the center apex (starY)
+   */
+  _drawIntroSwirl(ctx, introTime, time) {
+    if (introTime >= TIMELINE.STAR_END + 0.15) return;
 
-    for (let i = 0; i < this.garlandParticles.length; i++) {
-      const g = this.garlandParticles[i];
-      g.t += g.speed * dt;
-      if (g.t > 0.97) g.t = 0.04;
+    const cx = this.centerX;
+    const gatherY = this.baseY - this.treeHeight * 0.06;
+    const starY = this.starY;
+    const focal = 760;
+
+    // Fade the spiral vortex smoothly into the igniting star
+    const vortexFadeOut = 1 - smoothstep(TIMELINE.SPIRAL_END - 0.12, TIMELINE.STAR_END, introTime);
+    if (vortexFadeOut <= 0.005) return;
+
+    // Subtle pulsing core halo once particles gather
+    const gatherIntensity = smoothstep(TIMELINE.SEEDS_END + 0.3, TIMELINE.GATHER_END, introTime);
+    if (gatherIntensity > 0) {
+      const spiralS = Math.max(0, Math.min(1, (introTime - TIMELINE.GATHER_END) / (TIMELINE.SPIRAL_END - TIMELINE.GATHER_END)));
+      // Head position of the ascending 2.5-turn spiral
+      const headTheta = spiralS * Math.PI * 5; // 2.5 full revolutions!
+      const headRadius =
+        spiralS < 0.8
+          ? this.baseRadius * (0.48 - spiralS * 0.24)
+          : this.baseRadius * 0.288 * (1 - smoothstep(0.8, 1.0, spiralS));
+      const headX3d = Math.cos(headTheta) * headRadius;
+      const headZ3d = Math.sin(headTheta) * headRadius;
+      const headScale = focal / (focal + headZ3d);
+      const headX = cx + headX3d * headScale;
+      const headY = gatherY + (starY - gatherY) * smoothstep(0, 1, spiralS);
+
+      const orbSize = (46 + 34 * Math.sin(time * 4)) * gatherIntensity * vortexFadeOut;
+      ctx.globalAlpha = 0.42 * gatherIntensity * vortexFadeOut;
+      ctx.drawImage(this.vortexGlowSprite, headX - orbSize * 0.5, headY - orbSize * 0.5, orbSize, orbSize);
+    }
+
+    for (let i = 0; i < this.introParticles.length; i++) {
+      const p = this.introParticles[i];
+      let x;
+      let y;
+      let alpha;
+      let size = p.size;
+
+      if (introTime < TIMELINE.SEEDS_END) {
+        // Phase 1: only the first few seed particles appear and drift gently
+        if (!p.isSeed) continue;
+        const fadeIn = smoothstep(p.gatherDelay, p.gatherDelay + 0.45, introTime);
+        x = p.spawnX + Math.sin(time * 1.1 + p.twinklePhase) * 8;
+        y = p.spawnY + Math.cos(time * 0.9 + p.twinklePhase) * 6;
+        alpha = fadeIn * (0.68 + 0.32 * Math.sin(time * 2.5 + p.twinklePhase));
+      } else if (introTime < TIMELINE.GATHER_END) {
+        // Phase 2: many particles appear and swirl tightly inward to gather together
+        const localT = smoothstep(
+          TIMELINE.SEEDS_END + (p.isSeed ? 0 : p.gatherDelay),
+          TIMELINE.GATHER_END,
+          introTime
+        );
+        if (localT <= 0.005) continue;
+
+        const swirlAngle = p.gatherAngle + (1 - localT) * 2.8 + time * 1.6;
+        const targetX = cx + Math.cos(swirlAngle) * p.gatherRadius * (1.2 - 0.55 * localT);
+        const targetY = gatherY + Math.sin(swirlAngle) * p.gatherRadius * 0.55 * (1.2 - 0.55 * localT);
+
+        // Gently curve inward as particles converge
+        const arcLift = Math.sin(localT * Math.PI) * 24;
+        x = p.spawnX + (targetX - p.spawnX) * localT;
+        y = p.spawnY + (targetY - p.spawnY) * localT - arcLift;
+        alpha = Math.min(1, localT * 1.8) * (0.65 + 0.35 * Math.sin(time * 3 + p.twinklePhase));
+      } else {
+        // Phase 3: Spiral upward 2 full rotations (0..4π), and on turn 2.5 (4π..5π) sweep into the exact center apex!
+        const rawS = (introTime - TIMELINE.GATHER_END) / (TIMELINE.SPIRAL_END - TIMELINE.GATHER_END);
+        // Trailing particles follow slightly behind the head to draw an unmistakable glowing helical ribbon
+        const s = Math.max(0, Math.min(1, rawS * 1.24 - p.trailLag));
+        const theta = s * Math.PI * 5 + p.gatherAngle * 0.14; // 5π rad = 2.5 full revolutions!
+
+        let radius;
+        if (s < 0.8) {
+          // Turns 0 -> 2.0: sweeping 3D conical ascending spiral
+          const turnT = s / 0.8;
+          const rampIn = smoothstep(0, 0.12, turnT);
+          radius =
+            (p.gatherRadius * (1 - rampIn)) +
+            (this.baseRadius * (0.5 - turnT * 0.22) + p.ribbonSpreadR * 0.65) * rampIn;
+        } else {
+          // Turn 2.0 -> 2.5: collapse smoothly inward to exact center (radius -> 0) right at the star apex!
+          const collapse = 1 - smoothstep(0.8, 1.0, s);
+          radius = (this.baseRadius * 0.28 + p.ribbonSpreadR * 0.5) * collapse;
+        }
+
+        const x3d = Math.cos(theta) * radius;
+        const z3d = Math.sin(theta) * radius;
+        const scale = focal / (focal + z3d);
+
+        // Rise steadily from gatherY to the top star apex (starY)
+        const rise = smoothstep(0, 1, s);
+        const spreadFade = 1 - smoothstep(0.82, 1.0, s);
+        x = cx + x3d * scale;
+        y = gatherY + (starY - gatherY) * rise + p.ribbonSpreadY * spreadFade;
+
+        const depthAlpha = z3d < 0 ? 1.0 : 0.45;
+        const tailFade = 1 - p.trailLag * 1.8;
+        size = p.size * scale * (0.9 + 0.35 * (1 - p.trailLag * 3));
+        alpha = Math.max(0.15, depthAlpha * tailFade) * vortexFadeOut;
+      }
+
+      if (alpha <= 0.01) continue;
+      ctx.globalAlpha = Math.min(0.98, alpha);
+      ctx.drawImage(p.sprite, x - size * 0.5, y - size * 0.5, size, size);
     }
   }
 
-  draw(ctx, time, pointer) {
-    const cx = this.centerX;
-    const baseY = this.baseY;
-    const treeH = this.treeHeight;
-    const focal = 760;
-    const rotY = time * 0.28 + (pointer.active ? (pointer.nx - 0.5) * 0.28 : 0);
+  /**
+   * Renders Phase 5: Expanding golden-yellow ripple radiating outward from the top star.
+   */
+  _drawStarRipple(ctx, introTime, time) {
+    if (introTime < TIMELINE.RIPPLE_START || introTime > TIMELINE.RIPPLE_END) return;
+
+    const p = (introTime - TIMELINE.RIPPLE_START) / (TIMELINE.RIPPLE_END - TIMELINE.RIPPLE_START);
+    const ease = 1 - Math.pow(1 - p, 2.2);
+    const maxRadius = Math.hypot(this.width, this.height) * 0.85;
+    const radius = 14 + ease * maxRadius;
+    const fade = Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.9) * Math.pow(1 - p, 0.75);
+
+    const sx = this.centerX;
+    const sy = this.starY;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Rich ambient purple volume halo + luminous pearly-lavender upper crown glow
-    const auraW = this.baseRadius * 2.7;
-    const auraH = treeH * 1.1;
-    ctx.globalAlpha = 0.28 * this.introProgress;
-    ctx.drawImage(
-      this.treeAuraSprite,
-      cx - auraW * 0.5,
-      baseY - treeH * 0.52 - auraH * 0.5,
-      auraW,
-      auraH
-    );
+    // Luminous yellow expanding shockwave ring (soft wide halo + sharp inner golden wave)
+    const outerBand = Math.max(24, 95 * (1 - p * 0.45));
+    const innerR = Math.max(0, radius - outerBand * 0.65);
+    const outerR = radius + outerBand * 0.35;
+    const ringGrad = ctx.createRadialGradient(sx, sy, innerR, sx, sy, outerR);
+    ringGrad.addColorStop(0, 'rgba(253, 224, 71, 0)');
+    ringGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.28 * fade})`);
+    ringGrad.addColorStop(0.76, `rgba(254, 240, 138, ${0.72 * fade})`);
+    ringGrad.addColorStop(0.88, `rgba(253, 224, 71, ${0.32 * fade})`);
+    ringGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
 
-    const crownSize = treeH * 0.38;
-    ctx.globalAlpha = 0.34 * Math.max(0, (this.introProgress - 0.28) / 0.72);
-    ctx.drawImage(
-      this.crownAuraSprite,
-      cx - crownSize * 0.5,
-      baseY - treeH * 0.84 - crownSize * 0.5,
-      crownSize,
-      crownSize
-    );
+    ctx.fillStyle = ringGrad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 1. Copper particle trunk
-    const trunkEase = Math.min(1, this.introProgress * 1.8);
-    for (let i = 0; i < this.trunkParticles.length; i++) {
-      const tp = this.trunkParticles[i];
-      const theta = tp.angle + rotY;
-      const x3d = Math.cos(theta) * tp.r;
-      const z3d = Math.sin(theta) * tp.r;
-      const scale = focal / (focal + z3d);
+    // Crisp bright yellow filament circle
+    ctx.strokeStyle = `rgba(254, 249, 195, ${0.85 * fade})`;
+    ctx.lineWidth = Math.max(1.0, 2.6 * (1 - p * 0.6));
+    ctx.beginPath();
+    ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+    ctx.stroke();
 
-      const sx = cx + x3d * scale;
-      const sy = baseY + this.trunkHeight * (1 - tp.hFrac) - this.trunkHeight * 0.12;
-      const depth = 0.6 + 0.4 * ((z3d + 12) / 24);
-      const drawSize = tp.size * scale;
-
-      ctx.globalAlpha = tp.alpha * depth * trunkEase;
-      ctx.drawImage(tp.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+    // Secondary delicate inner echo ripple
+    if (p > 0.08) {
+      const echoR = Math.max(8, radius * 0.78);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.36 * fade})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, echoR, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
-    // 2. Lush organic purple pine boughs
-    for (let i = 0; i < this.boughParticles.length; i++) {
-      const p = this.boughParticles[i];
-      const localIntro = Math.max(0, Math.min(1, (this.introProgress - p.introDelay) / 0.45));
-      if (localIntro <= 0) continue;
-      const ease = 1 - Math.pow(1 - localIntro, 3);
+    // Golden ripple stardust particles riding the expanding wave crest
+    for (let i = 0; i < this.rippleSparks.length; i++) {
+      const sp = this.rippleSparks[i];
+      const r = radius * sp.speedMul + sp.radialJitter;
+      const px = sx + Math.cos(sp.angle) * r;
+      const py = sy + Math.sin(sp.angle) * r;
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 6 + sp.phase);
+      const sz = sp.size * (1.15 - p * 0.35);
 
-      const theta = p.angle + rotY + (1 - ease) * 1.4;
-      const rad = p.r * (0.45 + 0.55 * ease);
-      const x3d = Math.cos(theta) * rad;
-      const z3d = Math.sin(theta) * rad;
-      const scale = focal / (focal + z3d);
-
-      const gentleSway = Math.sin(time * 1.1 + p.twinklePhase) * 0.9;
-      const sx = cx + x3d * scale;
-      const sy = baseY - p.yNorm * treeH * ease + (1 - ease) * 28 + gentleSway;
-
-      const depthFactor = 0.48 + 0.52 * ((z3d + this.baseRadius) / (2 * this.baseRadius + 1));
-      const twinkle = 0.72 + 0.28 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
-      const drawSize = p.size * scale;
-
-      ctx.globalAlpha = Math.min(0.98, p.alpha * depthFactor * twinkle * ease);
-      ctx.drawImage(p.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+      ctx.globalAlpha = 0.92 * fade * twinkle;
+      ctx.drawImage(sp.sprite, px - sz * 0.5, py - sz * 0.5, sz, sz);
     }
 
-    // 3. Delicate warm-gold spiral garlands
-    const garlandEase = Math.max(0, Math.min(1, (this.introProgress - 0.18) / 0.62));
-    if (garlandEase > 0) {
+    ctx.restore();
+  }
+
+  /**
+   * Computes the top-down cascade reveal (0..1) for any tree element at normalized height yNorm (1=top, 0=bottom).
+   */
+  _topDownReveal(introTime, yNorm, extraLag = 0) {
+    if (introTime < TIMELINE.TREE_START) return 0;
+    const progress = (introTime - TIMELINE.TREE_START - extraLag) / (TIMELINE.TREE_END - TIMELINE.TREE_START);
+    // Sweep front starts at y = 1.08 (top) and cascades smoothly down to y = -0.15 (bottom)
+    const cascadeFront = 1.08 - progress * 1.25;
+    return smoothstep(cascadeFront - 0.14, cascadeFront + 0.06, yNorm);
+  }
+
+  draw(ctx, time, introTime, pointer) {
+    const cx = this.centerX;
+    const baseY = this.baseY;
+    const treeH = this.treeHeight;
+    const focal = 760;
+    const rotY = time * 0.26 + (pointer.active ? (pointer.nx - 0.5) * 0.26 : 0);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Phases 1–3: Seed particles -> gather -> ascending 2.5-turn spiral into apex
+    this._drawIntroSwirl(ctx, introTime, time);
+
+    const overallTreeFade = smoothstep(TIMELINE.TREE_START, TIMELINE.TREE_END, introTime);
+
+    // Soft purple aura & pearly upper crown glow
+    if (overallTreeFade > 0.01) {
+      const auraW = this.baseRadius * 2.75;
+      const auraH = treeH * 1.1;
+      ctx.globalAlpha = 0.26 * overallTreeFade;
+      ctx.drawImage(
+        this.treeAuraSprite,
+        cx - auraW * 0.5,
+        baseY - treeH * 0.52 - auraH * 0.5,
+        auraW,
+        auraH
+      );
+
+      const crownSize = treeH * 0.36;
+      const crownFade = smoothstep(TIMELINE.TREE_START, TIMELINE.TREE_START + 0.9, introTime);
+      ctx.globalAlpha = 0.3 * crownFade;
+      ctx.drawImage(
+        this.crownAuraSprite,
+        cx - crownSize * 0.5,
+        baseY - treeH * 0.86 - crownSize * 0.5,
+        crownSize,
+        crownSize
+      );
+    }
+
+    // 1. Realistic furrowed copper-brown trunk with flared roots (grows top-down AFTER tree tiers!)
+    if (introTime >= TIMELINE.TRUNK_START) {
+      const trunkProgress = (introTime - TIMELINE.TRUNK_START) / (TIMELINE.TRUNK_END - TIMELINE.TRUNK_START);
+      // Sweeps downward from hFrac = 1.0 (under lowest boughs) down to 0.0 (flared ground roots)
+      const trunkFront = 1.08 - trunkProgress * 1.25;
+
+      for (let i = 0; i < this.trunkParticles.length; i++) {
+        const tp = this.trunkParticles[i];
+        const ease = smoothstep(trunkFront - 0.2, trunkFront + 0.08, tp.hFrac);
+        if (ease <= 0.01) continue;
+
+        const theta = tp.angle + rotY;
+        const x3d = Math.cos(theta) * tp.r * (0.65 + 0.35 * ease);
+        const z3d = Math.sin(theta) * tp.r * (0.65 + 0.35 * ease);
+        const scale = focal / (focal + z3d);
+
+        // Top of trunk extends slightly into the underside of Tier 0 for natural botanical attachment
+        const sx = cx + x3d * scale;
+        const sy = baseY + this.trunkHeight * (0.88 - tp.hFrac * 1.22) - (1 - ease) * 14;
+        const depth = 0.5 + 0.5 * ((z3d + 18) / 36);
+        const drawSize = tp.size * scale;
+
+        ctx.globalAlpha = tp.alpha * depth * ease;
+        ctx.drawImage(tp.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+      }
+    }
+
+    // 2. Layered 8-tier realistic purple pine boughs (generated strictly top-to-bottom!)
+    if (introTime >= TIMELINE.TREE_START) {
+      for (let i = 0; i < this.boughParticles.length; i++) {
+        const p = this.boughParticles[i];
+        const ease = this._topDownReveal(introTime, p.yNorm, 0);
+        if (ease <= 0.01) continue;
+
+        const theta = p.angle + rotY + (1 - ease) * 0.7;
+        const rad = p.r * (0.28 + 0.72 * ease);
+        const x3d = Math.cos(theta) * rad;
+        const z3d = Math.sin(theta) * rad;
+        const scale = focal / (focal + z3d);
+
+        const gentleSway = Math.sin(time * 1.1 + p.twinklePhase) * 0.8;
+        // Slight waterfall settle downward from above as each layer crystallizes
+        const dropSettle = -(1 - ease) * 18;
+        const sx = cx + x3d * scale;
+        const sy = baseY - p.yNorm * treeH + dropSettle + gentleSway;
+
+        const depthFactor = 0.45 + 0.55 * ((z3d + this.baseRadius) / (2 * this.baseRadius + 1));
+        const twinkle = 0.72 + 0.28 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
+        const drawSize = p.size * scale;
+
+        ctx.globalAlpha = Math.min(0.98, p.alpha * depthFactor * twinkle * ease);
+        ctx.drawImage(p.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+      }
+
+      // 3. Scalloped draped golden-pearl garlands
       for (let i = 0; i < this.garlandParticles.length; i++) {
         const g = this.garlandParticles[i];
-        const yNorm = g.t;
-        const maxR = Math.pow(1 - yNorm * 0.93, 0.9) * this.baseRadius * 1.03 + g.jitterR;
-        const theta = yNorm * Math.PI * 2 * g.turns + g.armOffset + rotY * 1.05;
+        const ease = this._topDownReveal(introTime, g.yNorm, 0.14);
+        if (ease <= 0.01) continue;
 
-        const x3d = Math.cos(theta) * maxR;
-        const z3d = Math.sin(theta) * maxR;
+        const theta = g.angle + rotY;
+        const x3d = Math.cos(theta) * g.r * (0.5 + 0.5 * ease);
+        const z3d = Math.sin(theta) * g.r * (0.5 + 0.5 * ease);
         const scale = focal / (focal + z3d);
 
         const sx = cx + x3d * scale;
-        const sy = baseY - yNorm * treeH + g.jitterY;
-        const front = z3d < 0 ? 0.95 : 0.35;
-        const endFade = Math.min(1, (yNorm - 0.04) * 8, (0.97 - yNorm) * 7);
-        const twinkle = 0.7 + 0.3 * Math.sin(time * 3.0 + g.twinklePhase);
+        const sy = baseY - g.yNorm * treeH;
+        const front = z3d < 0 ? 0.94 : 0.3;
+        const twinkle = 0.72 + 0.28 * Math.sin(time * 2.8 + g.twinklePhase);
         const drawSize = g.size * scale;
 
-        ctx.globalAlpha = Math.max(0, 0.78 * front * endFade * twinkle * garlandEase);
+        ctx.globalAlpha = 0.78 * front * twinkle * ease;
         ctx.drawImage(g.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
       }
-    }
 
-    // 4. Delicate lacy hanging baubles
-    for (let i = 0; i < this.ornamentParticles.length; i++) {
-      const o = this.ornamentParticles[i];
-      const ease = Math.max(0, Math.min(1, (this.introProgress - o.introDelay) / 0.45));
-      if (ease <= 0) continue;
+      // 4. Abundant hanging ornaments (baubles, icicles, mini gift boxes, hanging stars)
+      for (let i = 0; i < this.ornamentParticles.length; i++) {
+        const o = this.ornamentParticles[i];
+        const ease = this._topDownReveal(introTime, o.yNorm, 0.18);
+        if (ease <= 0.01) continue;
 
-      const theta = o.angle + rotY;
-      const x3d = Math.cos(theta) * o.r;
-      const z3d = Math.sin(theta) * o.r;
-      const scale = focal / (focal + z3d);
+        const theta = o.angle + rotY;
+        const x3d = Math.cos(theta) * o.r;
+        const z3d = Math.sin(theta) * o.r;
+        const scale = focal / (focal + z3d);
 
-      const sx = cx + x3d * scale + o.dx * scale;
-      const sy = baseY - o.yNorm * treeH + o.dy * scale;
-      const depth = z3d < 0 ? 0.92 : 0.4;
-      const twinkle = 0.74 + 0.26 * Math.sin(time * 1.8 + o.phase);
-      const drawSize = o.size * scale;
+        const sx = cx + x3d * scale + o.dx * scale * ease;
+        const sy = baseY - o.yNorm * treeH + o.dy * scale * ease;
+        const depth = z3d < 0 ? 0.96 : 0.36;
+        const twinkle = 0.76 + 0.24 * Math.sin(time * 2.0 + o.phase);
+        const drawSize = o.size * scale;
 
-      ctx.globalAlpha = 0.76 * depth * twinkle * ease;
-      ctx.drawImage(o.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
-    }
+        ctx.globalAlpha = 0.84 * depth * twinkle * ease;
+        ctx.drawImage(o.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+      }
 
-    // 5. Sparkling fairy light bulbs with subtle cross flares
-    for (let i = 0; i < this.bulbParticles.length; i++) {
-      const b = this.bulbParticles[i];
-      const ease = Math.max(0, Math.min(1, (this.introProgress - b.introDelay) / 0.45));
-      if (ease <= 0) continue;
+      // 5. Twinkling fairy bulbs with subtle cross flares
+      for (let i = 0; i < this.bulbParticles.length; i++) {
+        const b = this.bulbParticles[i];
+        const ease = this._topDownReveal(introTime, b.yNorm, 0.12);
+        if (ease <= 0.01) continue;
 
-      const theta = b.angle + rotY;
-      const x3d = Math.cos(theta) * b.r;
-      const z3d = Math.sin(theta) * b.r;
-      const scale = focal / (focal + z3d);
+        const theta = b.angle + rotY;
+        const x3d = Math.cos(theta) * b.r;
+        const z3d = Math.sin(theta) * b.r;
+        const scale = focal / (focal + z3d);
 
-      const sx = cx + x3d * scale;
-      const sy = baseY - b.yNorm * treeH;
-      const depth = z3d < 0 ? 1.0 : 0.42;
-      const twinkle = 0.6 + 0.4 * Math.sin(time * b.twinkleSpeed + b.twinklePhase);
-      const drawSize = b.size * scale * (0.88 + 0.24 * twinkle);
+        const sx = cx + x3d * scale;
+        const sy = baseY - b.yNorm * treeH;
+        const depth = z3d < 0 ? 1.0 : 0.4;
+        const twinkle = 0.58 + 0.42 * Math.sin(time * b.twinkleSpeed + b.twinklePhase);
+        const drawSize = b.size * scale * (0.86 + 0.24 * twinkle);
 
-      ctx.globalAlpha = 0.94 * depth * twinkle * ease;
-      ctx.drawImage(b.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
+        ctx.globalAlpha = 0.94 * depth * twinkle * ease;
+        ctx.drawImage(b.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
 
-      if (z3d < 0 && twinkle > 0.72) {
-        const arm = drawSize * 0.78;
-        ctx.strokeStyle = `rgba(245, 243, 255, ${0.46 * twinkle * ease})`;
-        ctx.lineWidth = 0.75;
-        ctx.beginPath();
-        ctx.moveTo(sx - arm, sy);
-        ctx.lineTo(sx + arm, sy);
-        ctx.moveTo(sx, sy - arm);
-        ctx.lineTo(sx, sy + arm);
-        ctx.stroke();
+        if (z3d < 0 && twinkle > 0.73) {
+          const arm = drawSize * 0.78;
+          ctx.strokeStyle = `rgba(255, 251, 235, ${0.44 * twinkle * ease})`;
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.moveTo(sx - arm, sy);
+          ctx.lineTo(sx + arm, sy);
+          ctx.moveTo(sx, sy - arm);
+          ctx.lineTo(sx, sy + arm);
+          ctx.stroke();
+        }
       }
     }
 
-    // 6. Crisp golden-yellow faceted 5-pointed particle star at the apex
-    const starEase = Math.max(0, Math.min(1, (this.introProgress - 0.35) / 0.55));
-    if (starEase > 0) {
+    // 6. Top golden-yellow 5-pointed particle star (ignites first at apex right after 2.5th spiral!)
+    const starEase = smoothstep(TIMELINE.STAR_START, TIMELINE.STAR_END, introTime);
+    if (starEase > 0.005) {
       const starX = cx;
-      const starY = baseY - treeH - Math.max(16, treeH * 0.036);
-      const pulse = 0.94 + 0.08 * Math.sin(time * 2.2);
+      const starY = this.starY;
+      // Extra radiant flare right as the star emits its golden ripple!
+      const rippleFlare =
+        introTime >= TIMELINE.RIPPLE_START && introTime <= TIMELINE.RIPPLE_START + 0.7
+          ? Math.sin(((introTime - TIMELINE.RIPPLE_START) / 0.7) * Math.PI) * 0.85
+          : 0;
+      const pulse = 0.94 + 0.08 * Math.sin(time * 2.2) + rippleFlare * 0.45;
 
-      const haloSize = Math.max(78, treeH * 0.165) * pulse * starEase;
-      ctx.globalAlpha = 0.44 * starEase;
+      const haloSize = Math.max(80, treeH * 0.17) * pulse * starEase;
+      ctx.globalAlpha = Math.min(0.95, (0.45 + rippleFlare * 0.5) * starEase);
       ctx.drawImage(
         this.starGlowSprite,
         starX - haloSize * 0.5,
@@ -519,15 +1080,18 @@ export class ParticleChristmasTree {
 
       for (let i = 0; i < this.starParticles.length; i++) {
         const sp = this.starParticles[i];
-        const twinkle = 0.72 + 0.28 * Math.sin(time * sp.twinkleSpeed + sp.twinklePhase);
+        const twinkle = 0.74 + 0.26 * Math.sin(time * sp.twinkleSpeed + sp.twinklePhase);
         const px = starX + sp.ox * starEase + Math.cos(time * 1.8 + sp.twinklePhase) * sp.orbitAmp;
         const py = starY + sp.oy * starEase + Math.sin(time * 2.0 + sp.twinklePhase) * sp.orbitAmp;
-        const drawSize = sp.size * (0.9 + 0.2 * twinkle) * starEase;
+        const drawSize = sp.size * (0.9 + 0.2 * twinkle + rippleFlare * 0.25) * starEase;
 
-        ctx.globalAlpha = 0.96 * twinkle * starEase;
+        ctx.globalAlpha = 0.97 * twinkle * starEase;
         ctx.drawImage(sp.sprite, px - drawSize * 0.5, py - drawSize * 0.5, drawSize, drawSize);
       }
     }
+
+    // Phase 5: Expanding golden-yellow ripple from the star!
+    this._drawStarRipple(ctx, introTime, time);
 
     ctx.restore();
   }

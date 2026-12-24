@@ -1,31 +1,35 @@
 import { getPinpointSprite, getSoftSprite } from './sprites.js';
+import { TIMELINE } from './tree.js';
 
 const TEXT_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fff8cc'];
+const LAUNCH_PURPLES = ['#e9d5ff', '#d8b4fe', '#fde68a'];
 
 /**
- * Reference-inspired single-line cursive calligraphy "Merry Christmas"
- * rendered in ultra-fine glittering golden-yellow particles on the right side.
+ * Right-side golden-yellow calligraphic particle greeting "Merry Christmas".
+ * During the opening animation (Phase 7), every particle radiates directly FROM
+ * the Christmas tree along sweeping curved stardust arcs, transitioning from
+ * luminous tree stardust into glittering yellow calligraphy on the right.
  */
 export class ParticleGreeting {
   constructor() {
     this.width = 0;
     this.height = 0;
     this.particles = [];
-    this.elapsed = 0;
     this.centerX = 0;
     this.centerY = 0;
     this.textWidth = 0;
     this.glowSprite = getSoftSprite('#facc15', 96);
+    this.emitSampler = null;
   }
 
-  resize(width, height) {
+  resize(width, height, emitSampler) {
     this.width = width;
     this.height = height;
+    if (emitSampler) this.emitSampler = emitSampler;
     this._sampleTextParticles();
   }
 
-  resetIntro() {
-    this.elapsed = 0;
+  resetPointerOffsets() {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.ox = 0;
@@ -46,17 +50,15 @@ export class ParticleGreeting {
     let twoLines = false;
 
     if (isPortrait) {
-      // On narrow mobile screens, keep graceful script neatly in upper-right clear of the tree
       twoLines = true;
       fontSize = Math.max(36, Math.min(54, Math.floor(w * 0.13)));
       regionCenterX = w * 0.68;
       regionCenterY = h * 0.22;
     } else {
-      // Desktop / landscape: single sweeping calligraphic line on the right over the dark mountain silhouette
       const rightZoneW = w * 0.36;
       fontSize = Math.max(38, Math.min(78, Math.floor(rightZoneW / 5.9)));
       regionCenterX = w * 0.79;
-      regionCenterY = h * 0.44;
+      regionCenterY = h * 0.46;
     }
 
     this.centerX = regionCenterX;
@@ -100,14 +102,13 @@ export class ParticleGreeting {
           const ty = regionCenterY + (y - midY);
           if (tx < minX) minX = tx;
           if (tx > maxX) maxX = tx;
-          rawTargets.push({ tx, ty, alpha });
+          rawTargets.push({ tx, ty });
         }
       }
     }
 
-    // Ensure the cursive text stays cleanly inside the right edge without crowding the tree
     const rightMargin = Math.max(20, w * 0.038);
-    const minLeftX = isPortrait ? w * 0.25 : w * 0.61;
+    const minLeftX = isPortrait ? w * 0.25 : w * 0.62;
     let shiftX = 0;
     if (maxX > w - rightMargin) {
       shiftX = w - rightMargin - maxX;
@@ -127,49 +128,57 @@ export class ParticleGreeting {
 
     for (let idx = 0; idx < rawTargets.length; idx += stride) {
       const sample = rawTargets[Math.floor(idx)];
-      // Slight stardust micro-jitter gives that glittering handwritten-dust texture
       const tx = sample.tx + shiftX + (Math.random() - 0.5) * 1.1;
       const ty = sample.ty + (Math.random() - 0.5) * 1.1;
-      const xProgress = (sample.tx - minX) / spanX;
+      const xProgress = (sample.tx - minX) / spanX; // 0 (left 'M') -> 1 (right 's')
 
-      const scatterAngle = Math.random() * Math.PI * 2;
-      const scatterDist = 28 + Math.random() * 82;
-      const startDx = Math.cos(scatterAngle) * scatterDist + 24;
-      const startDy = Math.sin(scatterAngle) * scatterDist - 8;
+      // Sample launch position directly ON the Christmas tree!
+      const origin = this.emitSampler
+        ? this.emitSampler(Math.random())
+        : { x: w * 0.5, y: h * 0.5 };
+
+      // Graceful upward/outward quadratic Bézier control point creating sweeping glowing arcs from the tree
+      const arcLift = -(45 + Math.random() * 115) * (Math.random() < 0.78 ? 1 : -0.45);
+      const ctrlX = origin.x + (tx - origin.x) * (0.42 + Math.random() * 0.22);
+      const ctrlY = (origin.y + ty) * 0.5 + arcLift;
 
       const color = TEXT_YELLOWS[Math.floor(Math.random() * TEXT_YELLOWS.length)];
+      const launchColor = LAUNCH_PURPLES[Math.floor(Math.random() * LAUNCH_PURPLES.length)];
       const isSparkle = Math.random() < 0.14;
-      const baseSize = isSparkle
-        ? 3.4 + Math.random() * 2.2
-        : 1.7 + Math.random() * 1.7;
+      const baseSize = isSparkle ? 3.4 + Math.random() * 2.2 : 1.7 + Math.random() * 1.7;
 
       this.particles.push({
         tx,
         ty,
-        startDx,
-        startDy,
+        originX: origin.x,
+        originY: origin.y,
+        ctrlX,
+        ctrlY,
         ox: 0,
         oy: 0,
         vx: 0,
         vy: 0,
-        delay: 0.14 + xProgress * 0.5 + Math.random() * 0.12,
-        duration: 0.68 + Math.random() * 0.28,
+        // Stagger launch from the tree so streams of particles peel off the tree & write left-to-right
+        launchDelay: xProgress * 1.05 + Math.random() * 0.28,
+        flightDuration: 1.05 + Math.random() * 0.35,
         size: baseSize,
         twinkleSpeed: 1.4 + Math.random() * 2.8,
         twinklePhase: Math.random() * Math.PI * 2,
         orbitRadius: 0.22 + Math.random() * 0.45,
         sprite: getPinpointSprite(color, 20, isSparkle ? 0.36 : 0.28),
+        launchSprite: getPinpointSprite(launchColor, 20, 0.32),
       });
     }
   }
 
-  update(dt, pointer) {
-    this.elapsed += dt;
+  update(dt, introTime, pointer) {
+    if (introTime < TIMELINE.TEXT_START) return;
     const stepDt = Math.min(dt, 0.05);
+    const textElapsed = introTime - TIMELINE.TEXT_START;
 
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
-      if (this.elapsed < p.delay) continue;
+      if (textElapsed < p.launchDelay + p.flightDuration * 0.7) continue;
 
       p.vx += -p.ox * 24 * stepDt;
       p.vy += -p.oy * 24 * stepDt;
@@ -197,17 +206,20 @@ export class ParticleGreeting {
     }
   }
 
-  draw(ctx, time) {
-    if (this.particles.length === 0) return;
+  draw(ctx, time, introTime) {
+    if (this.particles.length === 0 || introTime < TIMELINE.TEXT_START) return;
+
+    const textElapsed = introTime - TIMELINE.TEXT_START;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    const glowFade = Math.max(0, Math.min(1, (this.elapsed - 0.3) / 0.85));
+    // Warm golden ambient glow softly fades in behind the calligraphic subtitle as letters settle
+    const glowFade = Math.max(0, Math.min(1, (textElapsed - 0.85) / 1.1));
     if (glowFade > 0) {
       const glowW = this.textWidth * 1.18;
       const glowH = Math.min(130, glowW * 0.32);
-      ctx.globalAlpha = 0.12 * glowFade;
+      ctx.globalAlpha = 0.13 * glowFade;
       ctx.drawImage(
         this.glowSprite,
         this.centerX - glowW * 0.5,
@@ -219,22 +231,32 @@ export class ParticleGreeting {
 
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
-      if (this.elapsed < p.delay) continue;
+      if (textElapsed < p.launchDelay) continue;
 
-      const t = Math.min(1, (this.elapsed - p.delay) / p.duration);
-      const ease = 1 - Math.pow(1 - t, 3);
+      const rawT = Math.min(1, (textElapsed - p.launchDelay) / p.flightDuration);
+      // Smooth cubic-in-out flight from tree boughs to target letter coordinates
+      const u = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+      const inv = 1 - u;
 
-      const x = p.tx + p.startDx * (1 - ease) + p.ox;
-      const y = p.ty + p.startDy * (1 - ease) + p.oy;
+      // Quadratic Bézier trajectory: Tree -> Sweeping Arc -> Golden Calligraphy Letter
+      const bx = inv * inv * p.originX + 2 * inv * u * p.ctrlX + u * u * p.tx;
+      const by = inv * inv * p.originY + 2 * inv * u * p.ctrlY + u * u * p.ty;
+
+      const x = bx + p.ox;
+      const y = by + p.oy;
 
       const twinkle = 0.72 + 0.28 * Math.sin(time * p.twinkleSpeed + p.twinklePhase);
-      const jx = Math.cos(time * 1.5 + p.twinklePhase) * p.orbitRadius;
-      const jy = Math.sin(time * 1.8 + p.twinklePhase) * p.orbitRadius;
-      const drawSize = p.size * (0.92 + 0.18 * twinkle);
+      const jx = Math.cos(time * 1.5 + p.twinklePhase) * p.orbitRadius * u;
+      const jy = Math.sin(time * 1.8 + p.twinklePhase) * p.orbitRadius * u;
 
-      ctx.globalAlpha = 0.95 * Math.min(1, t * 1.6) * twinkle;
+      // Slightly brighter glowing comet spark while flying out from the tree!
+      const inFlightBoost = Math.sin(rawT * Math.PI) * 0.75;
+      const drawSize = p.size * (0.92 + 0.18 * twinkle + inFlightBoost * 0.55);
+      const sprite = rawT < 0.32 ? p.launchSprite : p.sprite;
+
+      ctx.globalAlpha = Math.min(0.98, (0.94 * twinkle + inFlightBoost * 0.12) * Math.min(1, rawT * 4));
       ctx.drawImage(
-        p.sprite,
+        sprite,
         x + jx - drawSize * 0.5,
         y + jy - drawSize * 0.5,
         drawSize,
