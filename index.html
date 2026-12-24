@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Merry Christmas</title>
-  <meta name="description" content="紫调星空与绿色粒子北极光下的紫色动效粒子圣诞树，祝你 Merry Christmas。" />
+  <meta name="description" content="紫调星空与绿色粒子北极光下的紫色动效粒子圣诞树，配乐 Merry Christmas Mr. Lawrence。" />
   <meta property="og:title" content="Merry Christmas ✨" />
   <meta property="og:description" content="紫调星空、绿色粒子北极光与紫色动效粒子圣诞树" />
   <meta property="og:type" content="website" />
@@ -18,15 +18,21 @@
   <main class="scene" aria-label="Animated Christmas night scene">
     <canvas id="scene-canvas" aria-hidden="true"></canvas>
 
+    <!-- Hidden YouTube IFrame container for background music (3:20 start) -->
+    <div class="yt-audio-host" aria-hidden="true">
+      <div id="yt-bgm-player"></div>
+    </div>
+
     <div class="sr-only">
       <h1>Merry Christmas</h1>
       <p>
-        带淡紫色渐层的星空、缓慢向左飘动的绿色粒子北极光、深色群山剪影、
-        居中由紫色细密粒子构成的圣诞树与顶部黄色五角星，以及右侧黄色粒子手写体 Merry Christmas。
+        带淡紫色渐层的星空、缓慢向左飘动的曲折绿色粒子北极光、深色群山剪影、
+        居中由紫色细密粒子构成的层次圣诞树与顶部黄色五角星，以及右侧黄色粒子手写体 Merry Christmas。
       </p>
     </div>
 
-    <div class="controls" role="group" aria-label="动画控制">
+    <div class="controls" role="group" aria-label="场景与音乐控制">
+      <button type="button" id="btn-sound" class="control-link control-sound-hint" aria-pressed="false">轻点开声</button>
       <button type="button" id="btn-toggle" class="control-link" aria-pressed="false">暂停动画</button>
       <button type="button" id="btn-replay" class="control-link">重播动画</button>
     </div>

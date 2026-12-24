@@ -2,10 +2,12 @@ import { SkyAndMountains } from './sky.js';
 import { ParticleAurora } from './aurora.js';
 import { ParticleChristmasTree, TIMELINE } from './tree.js';
 import { ParticleGreeting } from './text.js';
+import { BackgroundMusic } from './audio.js';
 
 const canvas = document.getElementById('scene-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 
+const btnSound = document.getElementById('btn-sound');
 const btnReplay = document.getElementById('btn-replay');
 const btnToggle = document.getElementById('btn-toggle');
 
@@ -13,6 +15,27 @@ const sky = new SkyAndMountains();
 const aurora = new ParticleAurora();
 const tree = new ParticleChristmasTree();
 const greeting = new ParticleGreeting();
+
+const bgm = new BackgroundMusic({
+  mountId: 'yt-bgm-player',
+  onStateChange: ({ isPlaying, hasError }) => {
+    if (hasError) {
+      btnSound.textContent = '音乐暂不可用';
+      btnSound.classList.remove('control-sound-hint');
+      btnSound.setAttribute('aria-pressed', 'false');
+      return;
+    }
+
+    btnSound.setAttribute('aria-pressed', String(isPlaying));
+    if (isPlaying) {
+      btnSound.textContent = '音乐：开';
+      btnSound.classList.remove('control-sound-hint');
+    } else {
+      btnSound.textContent = '轻点开声';
+      btnSound.classList.add('control-sound-hint');
+    }
+  },
+});
 
 const pointer = {
   x: 0,
@@ -86,18 +109,42 @@ function setPaused(nextPaused) {
   btnToggle.textContent = isPaused ? '继续动画' : '暂停动画';
 }
 
-btnToggle.addEventListener('click', () => {
+btnSound.addEventListener('click', (e) => {
+  e.stopPropagation();
+  bgm.toggle();
+});
+
+btnToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
   setPaused(!isPaused);
 });
 
-btnReplay.addEventListener('click', () => {
+btnReplay.addEventListener('click', (e) => {
+  e.stopPropagation();
   introTime = 0;
   greeting.resetPointerOffsets();
   if (isPaused) {
     setPaused(false);
   }
+  if (!bgm.isMutedByUser) {
+    if (bgm.isPlaying) {
+      bgm.restartIfActive();
+    } else {
+      bgm.playFromStart();
+    }
+  }
 });
 
+// First tap or click anywhere on the canvas unlocks background music smoothly (Chrome, Safari, iOS)
+function handleFirstGesture(e) {
+  if (bgm.isPlaying || bgm.isMutedByUser || bgm.hasError) return;
+  if (e.target && e.target.closest && e.target.closest('.controls')) return;
+  bgm.unlockOnFirstGesture();
+}
+
+window.addEventListener('click', handleFirstGesture, { passive: true });
+window.addEventListener('touchend', handleFirstGesture, { passive: true });
+window.addEventListener('keydown', handleFirstGesture, { passive: true });
 window.addEventListener('resize', handleResize);
 
 window.addEventListener('pointermove', (e) => {
