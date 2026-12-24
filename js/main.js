@@ -1,12 +1,13 @@
-import { SkyAndMountains } from './sky.js';
-import { ParticleAurora } from './aurora.js';
-import { ParticleChristmasTree, TIMELINE } from './tree.js';
-import { ParticleGreeting } from './text.js';
-import { BackgroundMusic } from './audio.js';
+import { SkyAndMountains } from './sky.js?v=4';
+import { ParticleAurora } from './aurora.js?v=4';
+import { ParticleChristmasTree, TIMELINE } from './tree.js?v=4';
+import { ParticleGreeting } from './text.js?v=4';
+import { BackgroundMusic } from './audio.js?v=4';
 
 const canvas = document.getElementById('scene-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 
+const audioElement = document.getElementById('bgm-audio');
 const btnSound = document.getElementById('btn-sound');
 const btnReplay = document.getElementById('btn-replay');
 const btnToggle = document.getElementById('btn-toggle');
@@ -17,9 +18,10 @@ const tree = new ParticleChristmasTree();
 const greeting = new ParticleGreeting();
 
 const bgm = new BackgroundMusic({
+  audioElement,
   onStateChange: ({ isPlaying, hasError }) => {
     if (hasError) {
-      btnSound.textContent = '音乐暂不可用';
+      btnSound.textContent = '音乐';
       btnSound.classList.remove('control-sound-hint');
       btnSound.setAttribute('aria-pressed', 'false');
       return;
@@ -27,10 +29,10 @@ const bgm = new BackgroundMusic({
 
     btnSound.setAttribute('aria-pressed', String(isPlaying));
     if (isPlaying) {
-      btnSound.textContent = '音乐：开';
+      btnSound.textContent = '音乐 ♪';
       btnSound.classList.remove('control-sound-hint');
     } else {
-      btnSound.textContent = '轻点开声';
+      btnSound.textContent = '音乐';
       btnSound.classList.add('control-sound-hint');
     }
   },
@@ -81,12 +83,14 @@ function renderFrame(dt) {
     greeting.update(dt, introTime, pointer);
   }
 
-  // World awakening: sky intensifies slightly, then mountains & aurora appear after the star's yellow ripple
-  const skyLuminance = 0.55 + 0.45 * smoothstep(TIMELINE.RIPPLE_START, TIMELINE.WORLD_END, introTime);
+  // Pure pitch-black sky during intro; once the yellow star emits its ripple,
+  // the purple gradient starry sky radially blooms outward behind the ripple, followed by mountains & aurora!
+  const ripple = tree.getRippleState(introTime);
+  const skyReveal = smoothstep(TIMELINE.RIPPLE_START, TIMELINE.RIPPLE_END, introTime);
   const mountainReveal = smoothstep(TIMELINE.WORLD_START, TIMELINE.WORLD_START + 1.35, introTime);
   const auroraReveal = smoothstep(TIMELINE.WORLD_START + 0.15, TIMELINE.WORLD_END + 0.4, introTime);
 
-  sky.drawSky(ctx, elapsedTime, skyLuminance);
+  sky.drawSky(ctx, elapsedTime, skyReveal, ripple, ripple.radius);
   aurora.draw(ctx, elapsedTime, auroraReveal);
   sky.drawMountains(ctx, elapsedTime, mountainReveal);
   tree.draw(ctx, elapsedTime, introTime, pointer);
@@ -126,15 +130,11 @@ btnReplay.addEventListener('click', (e) => {
     setPaused(false);
   }
   if (!bgm.isMutedByUser) {
-    if (bgm.isPlaying) {
-      bgm.restartIfActive();
-    } else {
-      bgm.playFromStart();
-    }
+    bgm.restartIfActive();
   }
 });
 
-// First tap or click anywhere on the canvas unlocks background music smoothly (Chrome, Safari, iOS)
+// First tap or click anywhere on the canvas unlocks background music immediately
 function handleFirstGesture(e) {
   if (bgm.isPlaying || bgm.isMutedByUser || bgm.hasError) return;
   if (e.target && e.target.closest && e.target.closest('.controls')) return;

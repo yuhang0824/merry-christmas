@@ -8,31 +8,34 @@
   <meta property="og:title" content="Merry Christmas ✨" />
   <meta property="og:description" content="紫调星空、绿色粒子北极光与紫色动效粒子圣诞树" />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#05040b" />
+  <meta name="theme-color" content="#000000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <main class="scene" aria-label="Animated Christmas night scene">
     <canvas id="scene-canvas" aria-hidden="true"></canvas>
 
+    <!-- Native DOM audio element for maximum mobile, Safari, Chrome & WeChat compatibility -->
+    <audio id="bgm-audio" src="./audio/bgm.mp3?v=4" preload="auto" loop playsinline></audio>
+
     <div class="sr-only">
       <h1>Merry Christmas</h1>
       <p>
-        带淡紫色渐层的星空、缓慢向左飘动的曲折绿色粒子北极光、深色群山剪影、
-        居中由紫色细密粒子构成的层次圣诞树与顶部黄色五角星，以及右侧黄色粒子手写体 Merry Christmas。
+        纯黑夜空中浮现的分散星尘汇聚成螺旋光束，由上往下点亮黄色五角星与层次分明的紫色粒子圣诞树，
+        随后金色涟漪唤醒淡紫星空、群山剪影与曲折的绿色粒子北极光，并由圣诞树发散出金色粒子在右侧写就 Merry Christmas。
       </p>
     </div>
 
     <div class="controls" role="group" aria-label="场景与音乐控制">
-      <button type="button" id="btn-sound" class="control-link control-sound-hint" aria-pressed="false">轻点开声</button>
+      <button type="button" id="btn-sound" class="control-link control-sound-hint" aria-pressed="false" aria-label="开启或关闭背景音乐">音乐</button>
       <button type="button" id="btn-toggle" class="control-link" aria-pressed="false">暂停动画</button>
       <button type="button" id="btn-replay" class="control-link">重播动画</button>
     </div>
   </main>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=4"></script>
 </body>
 </html>

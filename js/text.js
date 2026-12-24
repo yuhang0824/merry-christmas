@@ -1,5 +1,5 @@
-import { getPinpointSprite, getSoftSprite } from './sprites.js';
-import { TIMELINE } from './tree.js';
+import { getPinpointSprite, getSoftSprite } from './sprites.js?v=4';
+import { TIMELINE } from './tree.js?v=4';
 
 const TEXT_YELLOWS = ['#fde047', '#facc15', '#fef08a', '#fbbf24', '#fff8cc'];
 const LAUNCH_PURPLES = ['#e9d5ff', '#d8b4fe', '#fde68a'];

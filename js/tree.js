@@ -111,36 +111,63 @@ export class ParticleChristmasTree {
     };
   }
 
+  /**
+   * Returns current expanding yellow ripple geometry so the purple starry sky blooms radially behind it.
+   */
+  getRippleState(introTime) {
+    if (introTime < TIMELINE.RIPPLE_START) {
+      return { active: false, x: this.centerX, y: this.starY, radius: 0, progress: 0 };
+    }
+    const p = Math.min(1, (introTime - TIMELINE.RIPPLE_START) / (TIMELINE.RIPPLE_END - TIMELINE.RIPPLE_START));
+    const ease = 1 - Math.pow(1 - p, 2.2);
+    const maxRadius = Math.hypot(this.width, this.height) * 0.92;
+    return {
+      active: introTime <= TIMELINE.RIPPLE_END,
+      x: this.centerX,
+      y: this.starY,
+      radius: 14 + ease * maxRadius,
+      progress: p,
+    };
+  }
+
   _buildIntroSwirl() {
     this.introParticles = [];
-    const total = 280;
-    const gatherY = this.baseY - this.treeHeight * 0.06;
+    const total = 360;
+    const w = this.width;
+    const h = this.height;
 
     for (let i = 0; i < total; i++) {
-      const isSeed = i < 9; // First 9 particles appear immediately on page entry
-      const spawnAngle = Math.random() * Math.PI * 2;
-      const spawnDist = isSeed
-        ? 24 + Math.random() * 95
-        : 120 + Math.random() * Math.max(this.width, this.height) * 0.42;
+      const isSeed = i < 10; // First 10 lonely particles appear widely scattered across the pure black canvas
+
+      // Spread particles generously across the ENTIRE screen instead of clustering near the center!
+      const spawnX = isSeed
+        ? w * (0.14 + Math.random() * 0.72)
+        : w * (0.03 + Math.random() * 0.94);
+      const spawnY = isSeed
+        ? h * (0.16 + Math.random() * 0.68)
+        : h * (0.04 + Math.random() * 0.92);
 
       const color = isSeed
         ? (i % 3 === 0 ? '#fde047' : '#e9d5ff')
         : SWIRL_COLORS[Math.floor(Math.random() * SWIRL_COLORS.length)];
 
-      // Trail position along the ascending comet ribbon (0 = leading bright head, 1 = stardust tail)
+      // Wider trail lag & much airier radial/vertical dispersion so the opening vortex feels dreamy & expansive
       const trailFrac = i / total;
 
       this.introParticles.push({
         isSeed,
-        spawnX: this.centerX + Math.cos(spawnAngle) * spawnDist,
-        spawnY: gatherY + Math.sin(spawnAngle) * spawnDist * 0.65 - (isSeed ? 45 : 80),
+        spawnX,
+        spawnY,
+        driftAmpX: 10 + Math.random() * 18,
+        driftAmpY: 8 + Math.random() * 16,
         gatherAngle: Math.random() * Math.PI * 2,
-        gatherRadius: 4 + Math.pow(Math.random(), 1.5) * 34,
-        gatherDelay: isSeed ? i * 0.07 : 0.05 + Math.random() * 0.65,
-        trailLag: trailFrac * 0.24, // creates a sweeping glowing ribbon tail during the 2.5 turns
-        ribbonSpreadR: (Math.random() - 0.5) * 26 * (0.4 + trailFrac),
-        ribbonSpreadY: (Math.random() - 0.5) * 24 * (0.4 + trailFrac),
-        size: isSeed ? 4.4 + Math.random() * 2.4 : 2.3 + Math.random() * 3.0,
+        gatherRadius: 12 + Math.pow(Math.random(), 0.85) * 82, // much looser, airier gathering cloud!
+        gatherDelay: isSeed ? i * 0.065 : Math.random() * 0.72,
+        trailLag: trailFrac * 0.34, // longer, more dispersed starry comet tail during the 2.5 turns
+        ribbonSpreadR: (Math.random() - 0.5) * 68 * (0.45 + trailFrac),
+        ribbonSpreadY: (Math.random() - 0.5) * 58 * (0.45 + trailFrac),
+        looseOrbitAmp: 6 + Math.random() * 18,
+        size: isSeed ? 4.2 + Math.random() * 2.4 : 2.1 + Math.random() * 3.0,
         twinklePhase: Math.random() * Math.PI * 2,
         sprite: getPinpointSprite(color, 24, isSeed ? 0.36 : 0.3),
       });
@@ -741,14 +768,14 @@ export class ParticleChristmasTree {
       let size = p.size;
 
       if (introTime < TIMELINE.SEEDS_END) {
-        // Phase 1: only the first few seed particles appear and drift gently
+        // Phase 1: a few lonely stardust particles float widely scattered across the pure black sky
         if (!p.isSeed) continue;
         const fadeIn = smoothstep(p.gatherDelay, p.gatherDelay + 0.45, introTime);
-        x = p.spawnX + Math.sin(time * 1.1 + p.twinklePhase) * 8;
-        y = p.spawnY + Math.cos(time * 0.9 + p.twinklePhase) * 6;
-        alpha = fadeIn * (0.68 + 0.32 * Math.sin(time * 2.5 + p.twinklePhase));
+        x = p.spawnX + Math.sin(time * 0.9 + p.twinklePhase) * p.driftAmpX;
+        y = p.spawnY + Math.cos(time * 0.8 + p.twinklePhase) * p.driftAmpY;
+        alpha = fadeIn * (0.68 + 0.32 * Math.sin(time * 2.4 + p.twinklePhase));
       } else if (introTime < TIMELINE.GATHER_END) {
-        // Phase 2: many particles appear and swirl tightly inward to gather together
+        // Phase 2: hundreds of widely dispersed particles awaken across the whole black screen & flow inward
         const localT = smoothstep(
           TIMELINE.SEEDS_END + (p.isSeed ? 0 : p.gatherDelay),
           TIMELINE.GATHER_END,
@@ -756,50 +783,51 @@ export class ParticleChristmasTree {
         );
         if (localT <= 0.005) continue;
 
-        const swirlAngle = p.gatherAngle + (1 - localT) * 2.8 + time * 1.6;
-        const targetX = cx + Math.cos(swirlAngle) * p.gatherRadius * (1.2 - 0.55 * localT);
-        const targetY = gatherY + Math.sin(swirlAngle) * p.gatherRadius * 0.55 * (1.2 - 0.55 * localT);
+        const swirlAngle = p.gatherAngle + (1 - localT) * 2.2 + time * 1.45;
+        const targetX = cx + Math.cos(swirlAngle) * p.gatherRadius * (1.28 - 0.45 * localT);
+        const targetY = gatherY + Math.sin(swirlAngle) * p.gatherRadius * 0.62 * (1.28 - 0.45 * localT);
 
-        // Gently curve inward as particles converge
-        const arcLift = Math.sin(localT * Math.PI) * 24;
-        x = p.spawnX + (targetX - p.spawnX) * localT;
+        // Sweeping wide arc as particles converge from far corners of the screen
+        const arcLift = Math.sin(localT * Math.PI) * (32 + p.looseOrbitAmp * 1.4);
+        x = p.spawnX + (targetX - p.spawnX) * localT + Math.cos(time * 1.8 + p.twinklePhase) * p.looseOrbitAmp * (1 - localT);
         y = p.spawnY + (targetY - p.spawnY) * localT - arcLift;
-        alpha = Math.min(1, localT * 1.8) * (0.65 + 0.35 * Math.sin(time * 3 + p.twinklePhase));
+        alpha = Math.min(1, localT * 1.9) * (0.65 + 0.35 * Math.sin(time * 2.8 + p.twinklePhase));
       } else {
-        // Phase 3: Spiral upward 2 full rotations (0..4π), and on turn 2.5 (4π..5π) sweep into the exact center apex!
+        // Phase 3: Airy, widely dispersed 3D spiral rising 2 full revolutions (0..4π),
+        // then converging smoothly to the center apex on turn 2.5 (4π..5π)!
         const rawS = (introTime - TIMELINE.GATHER_END) / (TIMELINE.SPIRAL_END - TIMELINE.GATHER_END);
-        // Trailing particles follow slightly behind the head to draw an unmistakable glowing helical ribbon
-        const s = Math.max(0, Math.min(1, rawS * 1.24 - p.trailLag));
-        const theta = s * Math.PI * 5 + p.gatherAngle * 0.14; // 5π rad = 2.5 full revolutions!
+        const s = Math.max(0, Math.min(1, rawS * 1.32 - p.trailLag));
+        const theta = s * Math.PI * 5 + p.gatherAngle * 0.28; // 5π = 2.5 turns
 
         let radius;
         if (s < 0.8) {
-          // Turns 0 -> 2.0: sweeping 3D conical ascending spiral
           const turnT = s / 0.8;
-          const rampIn = smoothstep(0, 0.12, turnT);
+          const rampIn = smoothstep(0, 0.14, turnT);
           radius =
-            (p.gatherRadius * (1 - rampIn)) +
-            (this.baseRadius * (0.5 - turnT * 0.22) + p.ribbonSpreadR * 0.65) * rampIn;
+            p.gatherRadius * (1 - rampIn) +
+            (this.baseRadius * (0.62 - turnT * 0.24) + p.ribbonSpreadR) * rampIn;
         } else {
-          // Turn 2.0 -> 2.5: collapse smoothly inward to exact center (radius -> 0) right at the star apex!
+          // Turn 2.0 -> 2.5: gracefully pull all dispersed stardust right into the center apex!
           const collapse = 1 - smoothstep(0.8, 1.0, s);
-          radius = (this.baseRadius * 0.28 + p.ribbonSpreadR * 0.5) * collapse;
+          radius = (this.baseRadius * 0.38 + p.ribbonSpreadR * 0.85) * collapse;
         }
 
         const x3d = Math.cos(theta) * radius;
         const z3d = Math.sin(theta) * radius;
         const scale = focal / (focal + z3d);
 
-        // Rise steadily from gatherY to the top star apex (starY)
         const rise = smoothstep(0, 1, s);
         const spreadFade = 1 - smoothstep(0.82, 1.0, s);
-        x = cx + x3d * scale;
-        y = gatherY + (starY - gatherY) * rise + p.ribbonSpreadY * spreadFade;
+        const floatX = Math.cos(time * 2.1 + p.twinklePhase) * p.looseOrbitAmp * 0.55 * spreadFade;
+        const floatY = Math.sin(time * 1.9 + p.twinklePhase) * p.looseOrbitAmp * 0.55 * spreadFade;
 
-        const depthAlpha = z3d < 0 ? 1.0 : 0.45;
-        const tailFade = 1 - p.trailLag * 1.8;
-        size = p.size * scale * (0.9 + 0.35 * (1 - p.trailLag * 3));
-        alpha = Math.max(0.15, depthAlpha * tailFade) * vortexFadeOut;
+        x = cx + x3d * scale + floatX;
+        y = gatherY + (starY - gatherY) * rise + p.ribbonSpreadY * spreadFade + floatY;
+
+        const depthAlpha = z3d < 0 ? 1.0 : 0.42;
+        const tailFade = 1 - p.trailLag * 1.45;
+        size = p.size * scale * (0.9 + 0.35 * (1 - p.trailLag * 2.2));
+        alpha = Math.max(0.16, depthAlpha * tailFade) * vortexFadeOut;
       }
 
       if (alpha <= 0.01) continue;
@@ -816,7 +844,7 @@ export class ParticleChristmasTree {
 
     const p = (introTime - TIMELINE.RIPPLE_START) / (TIMELINE.RIPPLE_END - TIMELINE.RIPPLE_START);
     const ease = 1 - Math.pow(1 - p, 2.2);
-    const maxRadius = Math.hypot(this.width, this.height) * 0.85;
+    const maxRadius = Math.hypot(this.width, this.height) * 0.92;
     const radius = 14 + ease * maxRadius;
     const fade = Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.9) * Math.pow(1 - p, 0.75);
 

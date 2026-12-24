@@ -3,8 +3,8 @@ import { getPinpointSprite } from './sprites.js';
 const STAR_COLORS = ['#ffffff', '#f3e8ff', '#e9d5ff', '#dbeafe', '#fef9c3'];
 
 /**
- * Deep starry sky with subtle purple gradient + layered dark alpine mountain silhouettes
- * supporting smooth choreographed reveal during the opening animation.
+ * Pure black opening backdrop that radially blooms into a subtle purple-gradient
+ * starry night sky as the yellow star ripple expands, followed by layered alpine mountains.
  */
 export class SkyAndMountains {
   constructor() {
@@ -184,41 +184,61 @@ export class SkyAndMountains {
     }
   }
 
-  drawSky(ctx, time, skyLuminance = 1) {
+  /**
+   * Before the star emits its yellow ripple (skyReveal === 0), the background is pure #000000 black.
+   * Once the ripple expands from (starX, starY), the purple gradient sky & stars bloom radially outward
+   * right behind the passing golden wave.
+   */
+  drawSky(ctx, time, skyReveal = 1, rippleOrigin = null, rippleRadius = Infinity) {
     const w = this.width;
     const h = this.height;
 
-    // Deep night sky with soft purple gradient toward the horizon
+    // Pure pitch-black base background during the opening animation
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+
+    if (skyReveal <= 0.005) return;
+
+    const ease = 1 - Math.pow(1 - Math.min(1, skyReveal), 2.2);
+
+    ctx.save();
+    // During ripple expansion, clip the emerging purple sky inside the expanding golden wave!
+    if (rippleOrigin && Number.isFinite(rippleRadius) && skyReveal < 0.999) {
+      ctx.beginPath();
+      ctx.arc(rippleOrigin.x, rippleOrigin.y, Math.max(0, rippleRadius), 0, Math.PI * 2);
+      ctx.clip();
+    }
+
+    // Subtle purple gradient night sky emerging after the star's ripple
+    ctx.globalAlpha = ease;
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.68);
-    skyGrad.addColorStop(0.0, '#030208');
-    skyGrad.addColorStop(0.35, '#090616');
-    skyGrad.addColorStop(0.72, '#150c2b');
-    skyGrad.addColorStop(1.0, '#1c1035');
+    skyGrad.addColorStop(0.0, '#04020b');
+    skyGrad.addColorStop(0.34, '#0c071e');
+    skyGrad.addColorStop(0.72, '#180d33');
+    skyGrad.addColorStop(1.0, '#221242');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle soft purple glow crowning the horizon behind the tree
     const purpleMist = ctx.createRadialGradient(
       w * 0.5,
       h * 0.36,
       h * 0.02,
       w * 0.5,
       h * 0.36,
-      Math.max(w, h) * 0.5
+      Math.max(w, h) * 0.52
     );
-    purpleMist.addColorStop(0, `rgba(139, 92, 246, ${0.15 * skyLuminance})`);
-    purpleMist.addColorStop(0.5, `rgba(88, 28, 135, ${0.065 * skyLuminance})`);
+    purpleMist.addColorStop(0, `rgba(147, 51, 234, ${0.18 * ease})`);
+    purpleMist.addColorStop(0.48, `rgba(91, 33, 182, ${0.08 * ease})`);
     purpleMist.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = purpleMist;
     ctx.fillRect(0, 0, w, h);
 
-    // Twinkling stars
-    ctx.save();
+    // Twinkling stars awakened inside the purple sky
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i];
       const twinkle = 0.55 + 0.45 * Math.sin(time * s.twinkleSpeed + s.twinklePhase);
-      const alpha = s.baseAlpha * twinkle * (0.55 + 0.45 * skyLuminance);
+      const alpha = s.baseAlpha * twinkle * ease;
 
       ctx.globalAlpha = alpha;
       ctx.drawImage(s.sprite, s.x - s.size * 0.5, s.y - s.size * 0.5, s.size, s.size);
@@ -236,7 +256,7 @@ export class SkyAndMountains {
       }
     }
 
-    if (this.shootingStar && skyLuminance > 0.6) {
+    if (this.shootingStar && ease > 0.8) {
       const st = this.shootingStar;
       const p = st.life / st.maxLife;
       const alpha = Math.sin(p * Math.PI) * 0.7;
@@ -266,7 +286,7 @@ export class SkyAndMountains {
     const w = this.width;
     const h = this.height;
     const ease = 1 - Math.pow(1 - Math.min(1, reveal), 3);
-    const riseOffset = (1 - ease) * h * 0.14;
+    const riseOffset = (1 - ease) * h * 0.12;
 
     ctx.save();
     ctx.globalAlpha = ease;
@@ -306,7 +326,6 @@ export class SkyAndMountains {
       ctx.restore();
     }
 
-    // Subtle floating night-air dust particles across the dark foreground
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.ambientDust.length; i++) {
       const d = this.ambientDust[i];

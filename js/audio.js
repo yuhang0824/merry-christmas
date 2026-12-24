@@ -1,34 +1,35 @@
 /**
- * Local HTML5 Audio background music controller.
- * Plays the trimmed ./audio/bgm.mp3 (Merry Christmas, Mr. Lawrence from 3:18)
- * with smooth volume fade-in, instant gesture unlock, seamless looping, and replay sync.
+ * Rock-solid native DOM HTML5 Audio background music controller.
+ * Plays ./audio/bgm.mp3 (Merry Christmas, Mr. Lawrence trimmed from 3:18)
+ * with immediate audible start, gentle volume ramp, WeChat autoplay hook,
+ * and deduplicated tap/click gesture unlock across Chrome, Safari, iOS & Android.
  */
 
-const AUDIO_SRC = './audio/bgm.mp3';
-const TARGET_VOLUME = 0.85;
+const TARGET_VOLUME = 0.9;
 
 export class BackgroundMusic {
-  constructor({ onStateChange }) {
+  constructor({ audioElement, onStateChange }) {
+    this.audio = audioElement;
     this.onStateChange = onStateChange || (() => {});
     this.isPlaying = false;
+    this.isStarting = false;
     this.isMutedByUser = false;
     this.hasError = false;
     this.fadeTimer = null;
 
-    this.audio = new Audio(AUDIO_SRC);
     this.audio.loop = true;
-    this.audio.preload = 'auto';
-    this.audio.volume = 0;
+    this.audio.volume = TARGET_VOLUME;
 
     this.audio.addEventListener('playing', () => {
       this.isPlaying = true;
+      this.isStarting = false;
       this.hasError = false;
-      this._fadeIn();
       this._emitState();
     });
 
     this.audio.addEventListener('pause', () => {
       this.isPlaying = false;
+      this.isStarting = false;
       this._clearFade();
       this._emitState();
     });
@@ -36,12 +37,24 @@ export class BackgroundMusic {
     this.audio.addEventListener('error', () => {
       this.hasError = true;
       this.isPlaying = false;
+      this.isStarting = false;
       this._clearFade();
       this._emitState();
     });
 
-    // Attempt immediate autoplay where browser permits; gracefully wait for first tap if blocked
-    this._attemptPlay(false);
+    // Support WeChat built-in browser automatic audio playback when friends open the link in WeChat
+    document.addEventListener(
+      'WeixinJSBridgeReady',
+      () => {
+        if (!this.isMutedByUser && !this.isPlaying) {
+          this._playNow(false);
+        }
+      },
+      false
+    );
+
+    // Try immediate autoplay where browser permits; if blocked, wait smoothly for first user gesture
+    this._playNow(false);
   }
 
   _clearFade() {
@@ -51,60 +64,76 @@ export class BackgroundMusic {
     }
   }
 
-  _fadeIn() {
+  _rampVolume() {
     this._clearFade();
-    let vol = 0.02;
-    this.audio.volume = vol;
+    let vol = 0.35; // Immediately audible right away, then smoothly swells to full volume
+    try {
+      this.audio.volume = vol;
+    } catch {
+      // iOS Safari treats audio.volume as read-only (always 1.0)
+      return;
+    }
+
     this.fadeTimer = setInterval(() => {
       if (this.audio.paused) {
         this._clearFade();
         return;
       }
-      vol = Math.min(TARGET_VOLUME, vol + 0.045);
-      this.audio.volume = vol;
+      vol = Math.min(TARGET_VOLUME, vol + 0.08);
+      try {
+        this.audio.volume = vol;
+      } catch {
+        this._clearFade();
+        return;
+      }
       if (vol >= TARGET_VOLUME) {
         this._clearFade();
       }
-    }, 65);
+    }, 55);
   }
 
-  _attemptPlay(resetToZero) {
+  _playNow(restartFromZero) {
     if (this.hasError) return;
-    if (resetToZero) {
+    if (!restartFromZero && !this.audio.paused) return;
+
+    if (restartFromZero && this.audio.readyState >= 1) {
       try {
         this.audio.currentTime = 0;
       } catch {
-        // Ignore if metadata hasn't finished loading yet
+        // Ignore seek errors before metadata is ready
       }
     }
-    this.audio.volume = 0.02;
-    const playPromise = this.audio.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Autoplay blocked until first user interaction
+
+    this.audio.muted = false;
+    this._rampVolume();
+
+    const p = this.audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        this.isPlaying = true;
+        this._emitState();
+      }).catch(() => {
         this.isPlaying = false;
+        this._clearFade();
         this._emitState();
       });
     }
   }
 
   unlockOnFirstGesture() {
-    if (this.isPlaying || this.isMutedByUser || this.hasError) return;
-    this._attemptPlay(false);
-  }
-
-  playFromStart() {
-    this.isMutedByUser = false;
-    this._attemptPlay(true);
+    if (!this.audio.paused || this.isMutedByUser || this.hasError) return;
+    this._playNow(false);
   }
 
   restartIfActive() {
-    if (this.isMutedByUser || !this.isPlaying || this.hasError) return;
-    this._attemptPlay(true);
+    if (this.isMutedByUser || this.hasError) return;
+    this.isStarting = false;
+    this._playNow(true);
   }
 
   pause() {
     this.isMutedByUser = true;
+    this.isStarting = false;
     this._clearFade();
     this.audio.pause();
     this.isPlaying = false;
@@ -116,9 +145,8 @@ export class BackgroundMusic {
       this.pause();
     } else {
       this.isMutedByUser = false;
-      // Resume smoothly if paused mid-track, or start from 0 (3:18) if never started
-      const atStart = this.audio.currentTime < 0.2;
-      this._attemptPlay(atStart);
+      this.isStarting = false;
+      this._playNow(false);
     }
   }
 
