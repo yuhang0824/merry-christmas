@@ -1,8 +1,8 @@
-import { SkyAndMountains } from './sky.js?v=4';
-import { ParticleAurora } from './aurora.js?v=4';
-import { ParticleChristmasTree, TIMELINE } from './tree.js?v=4';
-import { ParticleGreeting } from './text.js?v=4';
-import { BackgroundMusic } from './audio.js?v=4';
+import { SkyAndMountains } from './sky.js?v=5';
+import { ParticleAurora } from './aurora.js?v=5';
+import { ParticleChristmasTree, TIMELINE } from './tree.js?v=5';
+import { ParticleGreeting } from './text.js?v=5';
+import { BackgroundMusic } from './audio.js?v=5';
 
 const canvas = document.getElementById('scene-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });

@@ -6,18 +6,18 @@ export const TIMELINE = {
   GATHER_END: 2.5,
   SPIRAL_END: 5.6,
   STAR_START: 5.6,
-  STAR_END: 6.25,
-  TREE_START: 5.95,
+  STAR_END: 6.2,
+  TREE_START: 6.05,
   TREE_END: 8.15,
-  TRUNK_START: 7.95,
-  TRUNK_END: 8.55,
-  RIPPLE_START: 8.55,
-  RIPPLE_END: 10.45,
-  WORLD_START: 8.95,
-  WORLD_END: 10.95,
-  TEXT_START: 10.0,
-  TEXT_END: 12.65,
-  COMPLETE: 12.9,
+  TRUNK_START: 8.05,
+  TRUNK_END: 8.7,
+  RIPPLE_START: 8.75,
+  RIPPLE_END: 10.65,
+  WORLD_START: 9.1,
+  WORLD_END: 11.1,
+  TEXT_START: 10.15,
+  TEXT_END: 12.8,
+  COMPLETE: 13.05,
 };
 
 const DEEP_PURPLES = ['#5b21b6', '#6d28d9', '#7c3aed'];
@@ -59,6 +59,7 @@ export class ParticleChristmasTree {
     this.starY = 0;
 
     this.introParticles = [];
+    this.scanRingParticles = [];
     this.rippleSparks = [];
     this.boughParticles = [];
     this.garlandParticles = [];
@@ -88,6 +89,7 @@ export class ParticleChristmasTree {
     this.starY = this.baseY - this.treeHeight - Math.max(16, this.treeHeight * 0.036);
 
     this._buildIntroSwirl();
+    this._buildScanRing();
     this._buildRippleSparks();
     this._buildLayeredBoughs();
     this._buildDrapedGarlands();
@@ -170,6 +172,29 @@ export class ParticleChristmasTree {
         size: isSeed ? 4.2 + Math.random() * 2.4 : 2.1 + Math.random() * 3.0,
         twinklePhase: Math.random() * Math.PI * 2,
         sprite: getPinpointSprite(color, 24, isSeed ? 0.36 : 0.3),
+      });
+    }
+  }
+
+  _buildScanRing() {
+    // 260 luminous particles forming the descending 3D horizontal particle light-ring (粒子光圈)
+    // that sweeps top-to-bottom while weaving the Christmas tree directly behind it
+    this.scanRingParticles = [];
+    const count = 260;
+    const ringColors = ['#ffffff', '#f5f3ff', '#e9d5ff', '#d8b4fe', '#fde68a', '#c084fc'];
+
+    for (let i = 0; i < count; i++) {
+      const isTrailingSpark = i >= 190;
+      const color = ringColors[Math.floor(Math.random() * ringColors.length)];
+      this.scanRingParticles.push({
+        baseAngle: (i / 190) * Math.PI * 2 + (Math.random() - 0.5) * 0.16,
+        orbitSpeed: 1.6 + Math.random() * 1.1,
+        radiusJitter: isTrailingSpark ? 0.72 + Math.random() * 0.36 : 0.94 + Math.random() * 0.14,
+        yLag: isTrailingSpark ? 0.012 + Math.random() * 0.055 : (Math.random() - 0.5) * 0.012,
+        size: isTrailingSpark ? 1.8 + Math.random() * 2.2 : 3.0 + Math.random() * 3.2,
+        isTrailingSpark,
+        twinklePhase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 24, isTrailingSpark ? 0.28 : 0.42),
       });
     }
   }
@@ -591,29 +616,31 @@ export class ParticleChristmasTree {
 
   _buildRealisticTrunk() {
     this.trunkParticles = [];
-    const baseTrunkR = Math.max(10, this.baseRadius * 0.078);
+    const baseTrunkR = Math.max(11, this.baseRadius * 0.082);
     const furrowCount = 14;
-    const count = 420;
+    const count = 460;
 
+    // 1. Textured 3D bark body (vertical ridges + deep walnut crevices + flared root buttresses)
     for (let i = 0; i < count; i++) {
-      // hFrac = 1 at top (tucked inside lower boughs), 0 at flared ground roots
-      const hFrac = Math.random();
+      const hFrac = Math.random(); // 0 = flared ground roots, 1 = top beneath Tier 0
       const angle = Math.random() * Math.PI * 2;
 
-      // Realistic flared root buttresses at bottom + natural upward taper
-      const rootButtress = 1 + 0.65 * Math.pow(1 - hFrac, 2.5) * (0.68 + 0.32 * Math.cos(angle * 4 + 0.4));
+      const rootButtress =
+        1 + 0.68 * Math.pow(1 - hFrac, 2.4) * (0.68 + 0.32 * Math.cos(angle * 4 + 0.4));
       const taper = 1.0 - hFrac * 0.26;
       const barkWave = Math.sin(angle * furrowCount + hFrac * 3.2);
       const isRidge = barkWave > -0.1;
 
-      // Slightly uneven surface radial depth for authentic rough pine bark
-      const surfaceR = baseTrunkR * taper * rootButtress * (isRidge ? 0.95 + Math.random() * 0.12 : 0.78 + Math.random() * 0.12);
-      const r = Math.random() < 0.78 ? surfaceR : surfaceR * (0.35 + Math.random() * 0.55);
+      const surfaceR =
+        baseTrunkR *
+        taper *
+        rootButtress *
+        (isRidge ? 0.96 + Math.random() * 0.1 : 0.8 + Math.random() * 0.1);
+      const r = Math.random() < 0.82 ? surfaceR : surfaceR * (0.38 + Math.random() * 0.52);
 
-      // Subtle purple canopy bounce light on upper trunk, warm cedar bark ridges, deep umber grooves
       let color;
-      if (hFrac > 0.78 && Math.random() < 0.28) {
-        color = '#7c537e';
+      if (hFrac > 0.8 && Math.random() < 0.25) {
+        color = '#8b5e8d';
       } else {
         const pal = isRidge ? TRUNK_RIDGES : TRUNK_GROOVES;
         color = pal[Math.floor(Math.random() * pal.length)];
@@ -623,28 +650,54 @@ export class ParticleChristmasTree {
         hFrac,
         r,
         angle,
-        size: isRidge ? 2.1 + Math.random() * 1.8 : 1.7 + Math.random() * 1.4,
-        alpha: isRidge ? 0.58 + Math.random() * 0.36 : 0.38 + Math.random() * 0.28,
+        isRim: false,
+        size: isRidge ? 2.2 + Math.random() * 1.9 : 1.8 + Math.random() * 1.4,
+        alpha: isRidge ? 0.64 + Math.random() * 0.34 : 0.4 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
-        sprite: getPinpointSprite(color, 18, 0.25),
+        sprite: getPinpointSprite(color, 18, 0.28),
       });
     }
 
-    // 4 subtle root tendrils anchoring gently into the dark earth beneath the trunk
+    // 2. Reinforced outer bark shell particles so the left/right trunk edges & root contours read boldly!
+    const rimCount = 240;
+    const rimColors = ['#e0a168', '#d48d52', '#c98249', '#f0bc88'];
+    for (let i = 0; i < rimCount; i++) {
+      const hFrac = i / (rimCount - 1);
+      const angle = (i % 2 === 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.9;
+      const rootButtress =
+        1 + 0.68 * Math.pow(1 - hFrac, 2.4) * (0.68 + 0.32 * Math.cos(angle * 4 + 0.4));
+      const taper = 1.0 - hFrac * 0.26;
+      const r = baseTrunkR * taper * rootButtress * (1.02 + (Math.random() - 0.5) * 0.05);
+      const color = rimColors[Math.floor(Math.random() * rimColors.length)];
+
+      this.trunkParticles.push({
+        hFrac,
+        r,
+        angle,
+        isRim: true,
+        size: 2.6 + Math.random() * 1.8,
+        alpha: 0.78 + Math.random() * 0.22,
+        phase: Math.random() * Math.PI * 2,
+        sprite: getPinpointSprite(color, 20, 0.36),
+      });
+    }
+
+    // 3. Flared root tendrils anchoring solidly into the dark ground
     for (let root = 0; root < 4; root++) {
       const rootAngle = (root / 4) * Math.PI * 2 + 0.4;
-      for (let k = 0; k < 14; k++) {
-        const t = k / 13;
-        const r = baseTrunkR * (1.25 + t * 1.2);
-        const color = TRUNK_GROOVES[Math.floor(Math.random() * TRUNK_GROOVES.length)];
+      for (let k = 0; k < 18; k++) {
+        const t = k / 17;
+        const r = baseTrunkR * (1.22 + t * 1.25);
+        const color = t < 0.55 ? TRUNK_RIDGES[k % TRUNK_RIDGES.length] : TRUNK_GROOVES[k % TRUNK_GROOVES.length];
         this.trunkParticles.push({
-          hFrac: Math.max(0, 0.08 * (1 - t)),
+          hFrac: Math.max(0, 0.09 * (1 - t)),
           r,
-          angle: rootAngle + (Math.random() - 0.5) * 0.28,
-          size: 1.7 + Math.random() * 1.2,
-          alpha: (0.48 - t * 0.32),
+          angle: rootAngle + (Math.random() - 0.5) * 0.26,
+          isRim: t < 0.45,
+          size: 2.2 - t * 0.6,
+          alpha: 0.68 - t * 0.42,
           phase: root + k,
-          sprite: getPinpointSprite(color, 16, 0.22),
+          sprite: getPinpointSprite(color, 18, 0.3),
         });
       }
     }
@@ -904,14 +957,84 @@ export class ParticleChristmasTree {
   }
 
   /**
-   * Computes the top-down cascade reveal (0..1) for any tree element at normalized height yNorm (1=top, 0=bottom).
+   * Computes the exact vertical scan height (1.02 = top apex -> -0.02 = below bottom boughs)
+   * of the descending 3D particle light-ring (粒子光圈).
+   */
+  _getScanRingY(introTime) {
+    const p = Math.max(0, Math.min(1, (introTime - TIMELINE.TREE_START) / (TIMELINE.TREE_END - TIMELINE.TREE_START)));
+    // Smooth graceful descent so the ring slows slightly over the wide lower tiers
+    const ease = p < 0.15 ? p * 0.9 : 0.135 + (p - 0.15) * (0.865 / 0.85);
+    return 1.02 - ease * 1.06;
+  }
+
+  /**
+   * Renders the glowing 3D horizontal particle light-ring (粒子光圈) sweeping from top to bottom
+   * as the Christmas tree crystallizes directly behind it.
+   */
+  _drawDescendingLightRing(ctx, introTime, time) {
+    if (introTime < TIMELINE.TREE_START || introTime > TIMELINE.TREE_END + 0.28) return;
+
+    const p = Math.max(0, Math.min(1, (introTime - TIMELINE.TREE_START) / (TIMELINE.TREE_END - TIMELINE.TREE_START)));
+    const fadeIn = smoothstep(TIMELINE.TREE_START, TIMELINE.TREE_START + 0.18, introTime);
+    const fadeOut = 1 - smoothstep(TIMELINE.TREE_END - 0.12, TIMELINE.TREE_END + 0.26, introTime);
+    const intensity = fadeIn * fadeOut;
+    if (intensity <= 0.01) return;
+
+    const scanYNorm = this._getScanRingY(introTime);
+    const clampedY = Math.max(0, Math.min(1, scanYNorm));
+    // Ring expands smoothly to trace the outer conical silhouette of the Christmas tree as it descends
+    const ringRadius = Math.max(16, Math.pow(1 - clampedY * 0.88, 0.92) * this.baseRadius * 1.08);
+    const ringScreenY = this.baseY - clampedY * this.treeHeight;
+    const cx = this.centerX;
+    const focal = 760;
+    const tiltY = 0.22; // subtle 3D perspective ellipse flatness so it clearly reads as a 3D ring wrapping the tree
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Subtle soft atmospheric ring halo + delicate inner shimmer behind the 260 orbiting ring particles
+    ctx.strokeStyle = `rgba(233, 213, 255, ${0.24 * intensity})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, ringScreenY, ringRadius, ringRadius * tiltY, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(254, 243, 199, ${0.52 * intensity})`;
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.ellipse(cx, ringScreenY, ringRadius, ringRadius * tiltY, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 190 orbiting stardust ring particles + rising sparkles trailing behind the descending ring
+    for (let i = 0; i < this.scanRingParticles.length; i++) {
+      const rp = this.scanRingParticles[i];
+      const theta = rp.baseAngle + time * rp.orbitSpeed;
+      const r = ringRadius * rp.radiusJitter;
+      const x3d = Math.cos(theta) * r;
+      const z3d = Math.sin(theta) * r;
+      const scale = focal / (focal + z3d);
+
+      const px = cx + x3d * scale;
+      const py = ringScreenY + z3d * tiltY * scale - rp.yLag * this.treeHeight;
+      const frontBoost = z3d < 0 ? 1.0 : 0.45;
+      const twinkle = 0.7 + 0.3 * Math.sin(time * 6.5 + rp.twinklePhase);
+      const sz = rp.size * scale * (0.9 + 0.25 * (1 - p * 0.3));
+
+      ctx.globalAlpha = (rp.isTrailingSpark ? 0.68 : 0.96) * frontBoost * twinkle * intensity;
+      ctx.drawImage(rp.sprite, px - sz * 0.5, py - sz * 0.5, sz, sz);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Computes the top-down cascade reveal (0..1) directly synchronized with the descending particle light-ring!
    */
   _topDownReveal(introTime, yNorm, extraLag = 0) {
     if (introTime < TIMELINE.TREE_START) return 0;
-    const progress = (introTime - TIMELINE.TREE_START - extraLag) / (TIMELINE.TREE_END - TIMELINE.TREE_START);
-    // Sweep front starts at y = 1.08 (top) and cascades smoothly down to y = -0.15 (bottom)
-    const cascadeFront = 1.08 - progress * 1.25;
-    return smoothstep(cascadeFront - 0.14, cascadeFront + 0.06, yNorm);
+    const ringY = this._getScanRingY(introTime - extraLag);
+    // Particles materialize immediately right behind (above) the descending light-ring!
+    return smoothstep(ringY - 0.04, ringY + 0.075, yNorm);
   }
 
   draw(ctx, time, introTime, pointer) {
@@ -954,29 +1077,71 @@ export class ParticleChristmasTree {
       );
     }
 
-    // 1. Realistic furrowed copper-brown trunk with flared roots (grows top-down AFTER tree tiers!)
+    // 1. Realistic furrowed copper-brown trunk with BOLD silhouette edges, growing strictly BOTTOM-TO-TOP!
     if (introTime >= TIMELINE.TRUNK_START) {
-      const trunkProgress = (introTime - TIMELINE.TRUNK_START) / (TIMELINE.TRUNK_END - TIMELINE.TRUNK_START);
-      // Sweeps downward from hFrac = 1.0 (under lowest boughs) down to 0.0 (flared ground roots)
-      const trunkFront = 1.08 - trunkProgress * 1.25;
+      const trunkProgress = Math.max(
+        0,
+        Math.min(1, (introTime - TIMELINE.TRUNK_START) / (TIMELINE.TRUNK_END - TIMELINE.TRUNK_START))
+      );
+      // Growth wave sweeps strictly UPWARD from hFrac = 0.0 (ground roots) -> 1.0 (beneath lowest boughs)!
+      const trunkGrowthTop = trunkProgress * 1.16;
+
+      // Subtle rising golden-copper growth shimmer band while the trunk is growing upward
+      if (trunkProgress > 0.02 && trunkProgress < 0.98) {
+        const frontY = baseY + this.trunkHeight * (0.88 - Math.min(1, trunkProgress) * 1.22);
+        const rimW = Math.max(18, this.baseRadius * 0.19) * (1.2 - trunkProgress * 0.35);
+        ctx.strokeStyle = `rgba(253, 211, 138, ${0.65 * Math.sin(trunkProgress * Math.PI)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, frontY, rimW, rimW * 0.25, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Draw reinforced crisp outer silhouette contour lines along the left & right trunk edges
+      const trunkDoneEase = smoothstep(TIMELINE.TRUNK_START, TIMELINE.TRUNK_END, introTime);
+      const visibleMaxH = Math.min(1, trunkProgress * 1.08);
+      if (visibleMaxH > 0.04) {
+        const baseTrunkR = Math.max(11, this.baseRadius * 0.082);
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          const steps = 14;
+          for (let s = 0; s <= steps; s++) {
+            const hf = (s / steps) * visibleMaxH;
+            const rootButtress = 1 + 0.68 * Math.pow(1 - hf, 2.4);
+            const taper = 1.0 - hf * 0.26;
+            const edgeX = cx + side * baseTrunkR * taper * rootButtress * 1.03;
+            const edgeY = baseY + this.trunkHeight * (0.88 - hf * 1.22);
+            if (s === 0) ctx.moveTo(edgeX, edgeY);
+            else ctx.lineTo(edgeX, edgeY);
+          }
+          ctx.strokeStyle = `rgba(228, 160, 102, ${0.58 * (0.5 + 0.5 * trunkDoneEase)})`;
+          ctx.lineWidth = 1.85;
+          ctx.stroke();
+        }
+      }
 
       for (let i = 0; i < this.trunkParticles.length; i++) {
         const tp = this.trunkParticles[i];
-        const ease = smoothstep(trunkFront - 0.2, trunkFront + 0.08, tp.hFrac);
+        // Bottom-to-top reveal: particles near hFrac = 0 appear first, rising smoothly up to hFrac = 1!
+        const ease = smoothstep(tp.hFrac - 0.14, tp.hFrac + 0.08, trunkGrowthTop);
         if (ease <= 0.01) continue;
 
         const theta = tp.angle + rotY;
-        const x3d = Math.cos(theta) * tp.r * (0.65 + 0.35 * ease);
-        const z3d = Math.sin(theta) * tp.r * (0.65 + 0.35 * ease);
+        const x3d = Math.cos(theta) * tp.r * (0.72 + 0.28 * ease);
+        const z3d = Math.sin(theta) * tp.r * (0.72 + 0.28 * ease);
         const scale = focal / (focal + z3d);
 
-        // Top of trunk extends slightly into the underside of Tier 0 for natural botanical attachment
+        // Rising settle upward from the earth as the trunk grows bottom-to-top
+        const riseSettle = (1 - ease) * 14;
         const sx = cx + x3d * scale;
-        const sy = baseY + this.trunkHeight * (0.88 - tp.hFrac * 1.22) - (1 - ease) * 14;
-        const depth = 0.5 + 0.5 * ((z3d + 18) / 36);
-        const drawSize = tp.size * scale;
+        const sy = baseY + this.trunkHeight * (0.88 - tp.hFrac * 1.22) + riseSettle;
 
-        ctx.globalAlpha = tp.alpha * depth * ease;
+        // Emphasize left & right outer silhouette edges (|cos(theta)| -> 1) so the trunk reads boldly & solidly!
+        const edgeBoost = 0.55 + 0.65 * Math.pow(Math.abs(Math.cos(theta)), 1.5);
+        const depth = 0.52 + 0.48 * ((z3d + 18) / 36);
+        const drawSize = tp.size * scale * (tp.isRim ? 1.15 : 1.0);
+
+        ctx.globalAlpha = Math.min(0.98, tp.alpha * depth * edgeBoost * ease);
         ctx.drawImage(tp.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
       }
     }
@@ -1117,6 +1282,9 @@ export class ParticleChristmasTree {
         ctx.drawImage(sp.sprite, px - drawSize * 0.5, py - drawSize * 0.5, drawSize, drawSize);
       }
     }
+
+    // Descending 3D luminous particle light-ring (粒子光圈) weaving the tree top-to-bottom!
+    this._drawDescendingLightRing(ctx, introTime, time);
 
     // Phase 5: Expanding golden-yellow ripple from the star!
     this._drawStarRipple(ctx, introTime, time);
